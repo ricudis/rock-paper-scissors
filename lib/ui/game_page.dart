@@ -106,7 +106,6 @@ class _GamePageState extends State<GamePage> {
       winStreak = 0;
     }
 
-    final before = topInferredStyle(state)?.style.archetype;
     state = recordRound(
       state,
       RoundRecord(ourChoice: myChoice, opponentChoice: opp, outcome: outcome),
@@ -114,16 +113,6 @@ class _GamePageState extends State<GamePage> {
 
     final inferred = topInferredStyle(state);
     final styleForStats = inferred?.style ?? OpponentStyle(gender: widget.gender, archetype: OpponentArchetype.analyst);
-
-    final after = inferred?.style.archetype;
-    if (after != null && before != after && mounted) {
-      final label = archetypeLabel[after] ?? after.name;
-      final pct = inferred != null ? (inferred.confidence * 100).round() : null;
-      final msg = pct != null ? 'Updated read: $label ($pct%)' : 'Updated read: $label';
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(milliseconds: 1400)));
-    }
 
     await RpsLocalStats.recordRoundForOpponent(
       style: styleForStats,
