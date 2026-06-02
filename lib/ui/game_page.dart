@@ -34,6 +34,7 @@ class _GamePageState extends State<GamePage> {
 
   Choice myChoice = Choice.rock;
   bool locked = false;
+  Outcome? lastOutcome;
 
   @override
   void initState() {
@@ -43,9 +44,22 @@ class _GamePageState extends State<GamePage> {
     _startRound();
   }
 
+  void _resetMatch() {
+    setState(() {
+      wins = 0;
+      losses = 0;
+      winStreak = 0;
+      locked = false;
+      lastOutcome = null;
+      state = createStrategyState(gender: widget.gender, archetype: widget.archetype);
+    });
+    _startRound();
+  }
+
   void _startRound() {
     setState(() {
       locked = false;
+      lastOutcome = null;
       myChoice = chooseStrategicMove(state, rng);
     });
   }
@@ -55,6 +69,7 @@ class _GamePageState extends State<GamePage> {
     setState(() => locked = true);
 
     final outcome = getOutcome(yours: myChoice, opponent: opp);
+    setState(() => lastOutcome = outcome);
     if (outcome == Outcome.win) {
       wins++;
       winStreak++;
@@ -96,9 +111,16 @@ class _GamePageState extends State<GamePage> {
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
-              Navigator.of(context).pop();
+              _resetMatch();
             },
             child: const Text('Play again'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Back to setup'),
           ),
         ],
       ),
@@ -110,6 +132,18 @@ class _GamePageState extends State<GamePage> {
     final goal = widget.mode == RpsMode.firstTo5 ? '/5' : '';
     final reading = topInferredStyle(state);
     final hint = (losses >= 2 || winStreak == 0) ? strategyHint(state) : null;
+    final outcomeText = switch (lastOutcome) {
+      Outcome.win => 'WIN',
+      Outcome.lose => 'LOSE',
+      Outcome.draw => 'DRAW',
+      null => null,
+    };
+    final outcomeColor = switch (lastOutcome) {
+      Outcome.win => const Color(0xFF6EE7B7),
+      Outcome.lose => const Color(0xFFFDA4AF),
+      Outcome.draw => const Color(0xFFBAE6FD),
+      null => null,
+    };
 
     return Scaffold(
       backgroundColor: const Color(0xFF1A3A5C),
@@ -117,6 +151,13 @@ class _GamePageState extends State<GamePage> {
         backgroundColor: const Color(0xFF1A3A5C),
         foregroundColor: const Color(0xFFF0F9FF),
         title: Text(widget.mode == RpsMode.firstTo5 ? 'First to 5' : 'Endless'),
+        actions: [
+          IconButton(
+            tooltip: 'Reset match',
+            onPressed: locked ? null : _resetMatch,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -139,6 +180,18 @@ class _GamePageState extends State<GamePage> {
             const SizedBox(height: 14),
             Text('You played: ${choiceLabel(myChoice)}',
                 style: const TextStyle(color: Color(0xFFF0F9FF), fontSize: 22, fontWeight: FontWeight.bold)),
+            if (outcomeText != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                outcomeText,
+                style: TextStyle(
+                  color: outcomeColor,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             const Text('What did your opponent play?', style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 16)),
             const SizedBox(height: 16),
