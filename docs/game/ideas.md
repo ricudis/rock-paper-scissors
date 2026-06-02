@@ -381,11 +381,89 @@ You pick; opponent simulated—inverted UX, same engine.
 
 ### Rock Paper Scissors Lizard Spock
 
-Five choices; extend `beats` and weights.
+**What it is:** [Rock Paper Scissors Lizard Spock](https://www.samkass.com/theories/RPSSL.html) (popularized on *The Big Bang Theory*) adds **Lizard** and **Spock** to the classic trio. Each sign beats **two** others and loses to **two** others (not a simple 3-cycle). That makes stalemates and “counter chains” richer than vanilla RPS while staying easy to learn with a cheat sheet.
+
+**Standard beat graph** (each row beats the signs on the right):
+
+| Sign | Beats |
+| --- | --- |
+| Scissors | Paper, Lizard |
+| Paper | Rock, Spock |
+| Rock | Scissors, Lizard |
+| Lizard | Spock, Paper |
+| Spock | Scissors, Rock |
+
+**Fit with this app:** Still **reverse RPS** — the engine picks **your** move; you report what the opponent played. The hook (reading patterns, archetype inference) stays; only the **choice set** and **outcome graph** grow.
+
+**Player UX:**
+
+- Five opponent buttons (new emojis/labels: e.g. 🦎 Lizard, 🖖 Spock).
+- Optional in-match legend or long-press “who beats whom” sheet — five-way rules are harder to memorize than RPS.
+- Setup could offer **Classic (3)** vs **Extended (5)** per session; saved opponents might store preferred ruleset.
+
+**Engine / code impact:**
+
+| Area | Change |
+| --- | --- |
+| `lib/rps/rps.dart` | `Choice` enum +5 values; replace `_beats` map with **two wins per choice** (e.g. `Map<Choice, Set<Choice>>` or adjacency list); `getOutcome` checks membership |
+| `lib/rps/strategy.dart` | Baselines over five moves; archetype weights and CR shifts must map to 5 outcomes (CR “clockwise” may become “next in fixed ring order”) |
+| `lib/rps/profiles.dart` | Labels, emojis, any gender/style copy referencing “rock/paper/scissors” only |
+| UI | `GamePage` button row (scroll or 2-row grid); micropause / timeline show five symbols |
+| Tests | Outcome matrix (10 directed edges + 5 draws); mixture sums to 1 over five choices |
+| Persistence | Optional `ruleset: classic \| rpsls` on named opponent or settings v3 |
+
+**Design risks:** Strategy quality may dip until baselines are retuned; hints and Reading copy must not assume three moves. **Scope:** Large — treat as a major version, not a small mode flag, unless Classic remains the default and RPSLS is opt-in only.
+
+**Out of scope for v1 of RPSLS:** Online ranked play, teaching the full graph without UI help.
 
 ### Tournament bracket
 
-Sequential archetype matches.
+**What it is:** A **local campaign** — a fixed sequence of matches against different **archetype** opponents (or named “boss” profiles), with win/loss advancing you through a bracket. Think arcade ladder: beat the Aggressive round → unlock Copycat → final Analyst, rather than one endless session against a single inferred style.
+
+**Example structure (8-slot single elimination, all vs AI styles):**
+
+```text
+Round 1          Round 2           Final
+[Aggressive] ──┐
+               ├── [Winner] ──┐
+[Chaotic]    ──┘              │
+                               ├── Champion
+[Copycat]    ──┐              │
+               ├── [Winner] ──┘
+[Analyst]    ──┘
+```
+
+Simpler **linear ladder** (no branching): four matches in order — must win **First to 3** (or Survival) against each archetype to advance; one loss ends the run or costs a “life.”
+
+**Fit with this app:**
+
+- Reuses **gender + archetype** priors: each bracket node sets `archetypeGuess` (or hard lock like [Training lab](#training-lab--approved-jun-2026)) for that node only.
+- **Named opponents** optional for finals (“Boss: Alex” with seeded beliefs); anonymous bracket uses generic “Round 2: Copycat” cards.
+- Between nodes: short results screen (score, Reading, optional [match recap share](#match-recap-share--approved-jun-2026)); beliefs **reset or carry** — design choice:
+  - *Reset per match* — each foe is a fresh read (easier to balance).
+  - *Carry beliefs* — models “same person, different mood” (harder, probably later).
+
+**Player UX:**
+
+- New entry on setup: **Tournament** → pick bracket size / ladder vs elimination → start at node 1.
+- Bracket overview screen (nodes locked / cleared / current); current node launches `GamePage` with preset `GameMode` (e.g. First to 3 per round).
+- Run ends on bracket win (trophy / recap) or elimination; stats: `bracketWins`, best run depth in local prefs.
+
+**Rewards / meta:** Ties to [Achievements](#achievements) (“Beat all four archetypes in one bracket”), [Daily challenge](#daily-challenge) (fixed bracket seed per day), or [Unlockables](#unlockables).
+
+**Code impact:**
+
+| Area | Change |
+| --- | --- |
+| New model | `BracketDefinition` (nodes, edges, archetype per node, wins required); `BracketRunState` (current node, results per node) |
+| `SetupFlowPage` | Tournament picker + bracket progress |
+| `GamePage` | Accept `bracketContext`; on match end, report up to bracket coordinator instead of only setup |
+| Persistence | `wtc:rps:bracketProgress:v1` or store in settings v3 |
+| Strategy | Unchanged per round if each node is standard reverse RPS |
+
+**Distinct from:** [Future match modes](#match-modes-future) (Best of 7 / Survival change **one** session’s rules); [Training lab](#training-lab--approved-jun-2026) (single archetype drill, not a progression). **Distinct from** online multiplayer — bracket is fully offline.
+
+**Scope:** Medium–large UI + state machine; algorithm per round is already done. Start with **linear 4-archetype ladder** before full elimination trees.
 
 ### Motion / gesture input
 
