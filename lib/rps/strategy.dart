@@ -62,6 +62,50 @@ Map<Choice, double> _normalizeChoiceWeights(Map<Choice, double> w) {
   return {for (final c in rpsChoices) c: (w[c] ?? 0) / sum};
 }
 
+// Paper-inspired conditional-response (CR) model:
+// after Win/Tie/Lose, opponent tends to stay or shift clockwise/counter-clockwise.
+// See: Wang, Xu, Zhou 2014 (arXiv:1404.5199).
+Choice _shiftClockwise(Choice c) => switch (c) {
+      Choice.rock => Choice.scissors,
+      Choice.scissors => Choice.paper,
+      Choice.paper => Choice.rock,
+    };
+
+Choice _shiftCounterClockwise(Choice c) => switch (c) {
+      Choice.rock => Choice.paper,
+      Choice.paper => Choice.scissors,
+      Choice.scissors => Choice.rock,
+    };
+
+typedef _CR = ({double stay, double clockwise, double counterClockwise});
+
+const _CR _crAfterWin = (stay: 0.68, clockwise: 0.16, counterClockwise: 0.16);
+const _CR _crAfterTie = (stay: 0.45, clockwise: 0.275, counterClockwise: 0.275);
+const _CR _crAfterLose = (stay: 0.18, clockwise: 0.56, counterClockwise: 0.26);
+
+const double _crBlend = 0.2;
+
+Map<Choice, double> _predictOpponentMoveCR(RpsStrategyState state) {
+  if (state.roundHistory.isEmpty) {
+    return const {Choice.rock: 1 / 3, Choice.paper: 1 / 3, Choice.scissors: 1 / 3};
+  }
+
+  final last = state.roundHistory.last;
+  final base = last.opponentChoice;
+  final params = switch (last.outcome) {
+    Outcome.win => _crAfterWin,
+    Outcome.draw => _crAfterTie,
+    Outcome.lose => _crAfterLose,
+  };
+
+  final w = <Choice, double>{
+    base: params.stay,
+    _shiftClockwise(base): params.clockwise,
+    _shiftCounterClockwise(base): params.counterClockwise,
+  };
+  return _normalizeChoiceWeights(w);
+}
+
 Map<Choice, double> _baselineWeights(OpponentStyle style) {
   var w = <Choice, double>{Choice.rock: 0.37, Choice.paper: 0.33, Choice.scissors: 0.30};
 
@@ -199,17 +243,23 @@ Map<Choice, double> _predictOpponentMoveForStyle(RpsStrategyState state, Opponen
 }
 
 Map<Choice, double> predictOpponentMoveMixture(RpsStrategyState state) {
-  final out = <Choice, double>{Choice.rock: 0, Choice.paper: 0, Choice.scissors: 0};
+  final existing = <Choice, double>{Choice.rock: 0, Choice.paper: 0, Choice.scissors: 0};
   for (final e in state.styleBeliefs.entries) {
     if (e.value <= 0) continue;
     final style = _styleFromKey(e.key);
     if (style == null) continue;
     final pred = _predictOpponentMoveForStyle(state, style);
     for (final c in rpsChoices) {
-      out[c] = out[c]! + (pred[c] ?? 0) * e.value;
+      existing[c] = existing[c]! + (pred[c] ?? 0) * e.value;
     }
   }
-  return _normalizeChoiceWeights(out);
+  final existingNorm = _normalizeChoiceWeights(existing);
+  final cr = _predictOpponentMoveCR(state);
+  final blended = <Choice, double>{
+    for (final c in rpsChoices)
+      c: (1 - _crBlend) * (existingNorm[c] ?? 0) + _crBlend * (cr[c] ?? 0),
+  };
+  return _normalizeChoiceWeights(blended);
 }
 
 Choice chooseStrategicMove(RpsStrategyState state, Random rng) {
@@ -312,4 +362,10 @@ String strategyHint(RpsStrategyState state) {
             : 'We’re tracking patterns and countering the most likely move.',
   };
 }
+
+// Test surface for strategy_cr_test.dart (CR model is private above).
+Choice crShiftClockwise(Choice c) => _shiftClockwise(c);
+Choice crShiftCounterClockwise(Choice c) => _shiftCounterClockwise(c);
+Map<Choice, double> crPredictOpponentMove(RpsStrategyState state) =>
+    _predictOpponentMoveCR(state);
 
