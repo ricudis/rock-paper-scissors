@@ -1,4 +1,5 @@
 # Miscellaneous
+/backups/
 *.class
 *.log
 *.pyc
