@@ -47,6 +47,7 @@ class RpsDialog extends StatelessWidget {
             children: [
               Text(
                 title,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: RpsColors.primaryText,
                   fontSize: 20,

@@ -363,19 +363,22 @@ Future<RpsMode?> _dialogPickMode({required BuildContext context, required RpsMod
     child: Builder(
       builder: (context) => RpsDialog(
         title: 'Select game mode',
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+        content: Row(
           children: [
-            RpsChoiceButton(
-              label: 'Endless',
-              selected: initial == RpsMode.endless,
-              onTap: () => Navigator.of(context).pop(RpsMode.endless),
+            Expanded(
+              child: RpsChoiceButton(
+                label: 'Endless',
+                selected: initial == RpsMode.endless,
+                onTap: () => Navigator.of(context).pop(RpsMode.endless),
+              ),
             ),
-            const SizedBox(height: 12),
-            RpsChoiceButton(
-              label: 'First to 5',
-              selected: initial == RpsMode.firstTo5,
-              onTap: () => Navigator.of(context).pop(RpsMode.firstTo5),
+            const SizedBox(width: 12),
+            Expanded(
+              child: RpsChoiceButton(
+                label: 'First to 5',
+                selected: initial == RpsMode.firstTo5,
+                onTap: () => Navigator.of(context).pop(RpsMode.firstTo5),
+              ),
             ),
           ],
         ),
