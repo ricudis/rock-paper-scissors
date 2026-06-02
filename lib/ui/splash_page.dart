@@ -45,10 +45,12 @@ class _SplashPageState extends State<SplashPage> {
       backgroundColor: Colors.black,
       body: GestureDetector(
         onTap: _finish,
-        child: Center(
-          child: Image.asset(
-            'assets/splash/rps.png',
-            fit: BoxFit.contain,
+        child: SafeArea(
+          child: Center(
+            child: Image.asset(
+              'assets/splash/rps.png',
+              fit: BoxFit.contain,
+            ),
           ),
         ),
       ),

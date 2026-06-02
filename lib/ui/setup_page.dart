@@ -96,11 +96,12 @@ class _SetupPageState extends State<SetupPage> {
         foregroundColor: const Color(0xFFF0F9FF),
         title: const Text('RPS Setup'),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             const Text(
               'Who are you playing?',
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFFF0F9FF)),
@@ -206,7 +207,8 @@ class _SetupPageState extends State<SetupPage> {
                 },
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

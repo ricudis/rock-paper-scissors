@@ -179,17 +179,18 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
         foregroundColor: const Color(0xFFF0F9FF),
         title: const Text('RPS'),
       ),
-      body: FutureBuilder(
-        future: Future.wait([_settings, _recentNames]),
-        builder: (context, snapshot) {
-          final settings = snapshot.hasData ? snapshot.data![0] as RpsSettingsV2Snapshot? : null;
-          final names = snapshot.hasData ? snapshot.data![1] as List<String> : const <String>[];
+      body: SafeArea(
+        child: FutureBuilder(
+          future: Future.wait([_settings, _recentNames]),
+          builder: (context, snapshot) {
+            final settings = snapshot.hasData ? snapshot.data![0] as RpsSettingsV2Snapshot? : null;
+            final names = snapshot.hasData ? snapshot.data![1] as List<String> : const <String>[];
 
-          return Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 const Text(
                   'Choose opponent',
                   textAlign: TextAlign.center,
@@ -315,10 +316,11 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
                     ),
                   ],
                 ),
-              ],
-            ),
-          );
-        },
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
