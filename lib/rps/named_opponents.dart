@@ -190,5 +190,18 @@ class RpsNamedOpponents {
     await _saveAll(all);
     await _touchRecentName(key);
   }
+
+  static Future<void> deleteOpponent(String name) async {
+    final key = normalizeOpponentName(name);
+    if (key.isEmpty) return;
+
+    final all = await _loadAll();
+    all.remove(key);
+    await _saveAll(all);
+
+    final prefs = await SharedPreferences.getInstance();
+    final current = (prefs.getStringList(_recentKey) ?? []).where((n) => n.trim().isNotEmpty).toList();
+    await prefs.setStringList(_recentKey, current.where((n) => n != key).toList());
+  }
 }
 

@@ -37,103 +37,104 @@ class SetupFlowPage extends StatefulWidget {
 }
 
 class _SetupFlowPageState extends State<SetupFlowPage> {
-  bool started = false;
+  late Future<RpsSettingsV2Snapshot?> _settings;
+  late Future<List<String>> _recentNames;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!started) {
-      started = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _runFlow());
-    }
+  void initState() {
+    super.initState();
+    _settings = RpsSettingsV2.load();
+    _recentNames = RpsNamedOpponents.getRecentNames();
   }
 
-  Future<void> _runFlow() async {
-    final saved = await RpsSettingsV2.load();
+  Future<void> _startSaved(String name, RpsSettingsV2Snapshot? settings) async {
+    final savedOpponent = await RpsNamedOpponents.getNamedOpponent(name);
     if (!mounted) return;
 
-    final selection0 = await _dialogSelectOpponent(
-      context: context,
-      initialType: switch (saved?.selectionType) {
-        SetupSelectionType.saved => OpponentSelectionType.saved,
-        SetupSelectionType.newOpponent => OpponentSelectionType.newOpponent,
-        SetupSelectionType.anonymous => OpponentSelectionType.anonymous,
-        null => OpponentSelectionType.anonymous,
-      },
-      initialSavedName: saved?.savedName,
+    // Saved opponent gender is authoritative and not editable.
+    final gender = savedOpponent?.lastKnownStyle.gender ?? OpponentGender.female;
+    final archetypeGuess = savedOpponent?.lastKnownStyle.archetype;
+    final seedRounds = savedOpponent?.recentRounds.map(roundRecordFromJson).whereType<RoundRecord>().toList(growable: false);
+
+    final mode = await _dialogPickMode(context: context, initial: settings?.mode ?? RpsMode.endless);
+    if (!mounted || mode == null) return;
+
+    await RpsSettingsV2.save(
+      selectionType: SetupSelectionType.saved,
+      savedName: name,
+      newNameHint: name,
+      gender: gender,
+      mode: mode,
     );
-    if (!mounted || selection0 == null) return;
 
-    var selectionType = selection0.type;
-
-    OpponentGender gender;
-    String opponentName;
-    String? savedName;
-
-    if (selectionType == OpponentSelectionType.saved) {
-      savedName = selection0.savedName!;
-      final savedOpponent = await RpsNamedOpponents.getNamedOpponent(savedName);
-      if (!mounted) return;
-      // Per your decision: saved gender is authoritative and not editable.
-      gender = savedOpponent?.lastKnownStyle.gender ?? OpponentGender.female;
-      opponentName = savedName;
-      final archetypeGuess = savedOpponent?.lastKnownStyle.archetype;
-      final seedRounds = savedOpponent?.recentRounds.map(roundRecordFromJson).whereType<RoundRecord>().toList(growable: false);
-
-      final mode = await _dialogPickMode(context: context, initial: saved?.mode ?? RpsMode.endless);
-      if (!mounted || mode == null) return;
-
-      await RpsSettingsV2.save(
-        selectionType: SetupSelectionType.saved,
-        savedName: savedName,
-        newNameHint: opponentName,
+    widget.onStart(
+      SetupFlowResult(
+        selectionType: OpponentSelectionType.saved,
+        savedName: name,
+        opponentName: name,
         gender: gender,
         mode: mode,
-      );
+        archetypeGuess: archetypeGuess,
+        seedRounds: seedRounds,
+      ),
+    );
+  }
 
-      widget.onStart(
-        SetupFlowResult(
-          selectionType: OpponentSelectionType.saved,
-          savedName: savedName,
-          opponentName: opponentName,
-          gender: gender,
-          mode: mode,
-          archetypeGuess: archetypeGuess,
-          seedRounds: seedRounds,
-        ),
-      );
-      return;
-    } else {
-      savedName = null;
-      final genderPicked = await _dialogPickGender(context: context, initial: saved?.gender ?? OpponentGender.female);
-      if (!mounted || genderPicked == null) return;
-      gender = genderPicked;
+  Future<void> _startAnonymous(RpsSettingsV2Snapshot? settings) async {
+    final gender = await _dialogPickGender(context: context, initial: settings?.gender ?? OpponentGender.female);
+    if (!mounted || gender == null) return;
 
-      if (selectionType == OpponentSelectionType.anonymous) {
-        opponentName = '';
-      } else {
-        final save = await _dialogNewOpponentSave(context: context, initialName: saved?.newNameHint ?? '');
-        if (!mounted || save == null) return;
-        final maybeName = save.save ? normalizeOpponentName(save.name) : '';
-        if (maybeName.isNotEmpty) {
-          final existing = await RpsNamedOpponents.getNamedOpponent(maybeName);
-          if (!mounted) return;
-          if (existing != null) {
-            // Name already exists: treat this as selecting the saved opponent.
-            savedName = maybeName;
-            opponentName = maybeName;
-            gender = existing.lastKnownStyle.gender; // locked gender
-            selectionType = OpponentSelectionType.saved;
-          } else {
-            opponentName = maybeName;
-          }
-        } else {
-          opponentName = '';
-        }
-      }
+    final mode = await _dialogPickMode(context: context, initial: settings?.mode ?? RpsMode.endless);
+    if (!mounted || mode == null) return;
+
+    await RpsSettingsV2.save(
+      selectionType: SetupSelectionType.anonymous,
+      savedName: null,
+      newNameHint: '',
+      gender: gender,
+      mode: mode,
+    );
+
+    widget.onStart(
+      SetupFlowResult(
+        selectionType: OpponentSelectionType.anonymous,
+        savedName: null,
+        opponentName: '',
+        gender: gender,
+        mode: mode,
+        archetypeGuess: null,
+        seedRounds: null,
+      ),
+    );
+  }
+
+  Future<void> _startNew(RpsSettingsV2Snapshot? settings) async {
+    final gender = await _dialogPickGender(context: context, initial: settings?.gender ?? OpponentGender.female);
+    if (!mounted || gender == null) return;
+
+    final nameInput = await _dialogPickOpponentName(context: context, initialName: settings?.newNameHint ?? '');
+    if (!mounted || nameInput == null) return;
+
+    final opponentName = normalizeOpponentName(nameInput);
+    if (opponentName.isEmpty) return;
+
+    String? savedName = opponentName;
+    OpponentGender effectiveGender = gender;
+    OpponentArchetype? archetypeGuess;
+    List<RoundRecord>? seedRounds;
+    var selectionType = OpponentSelectionType.newOpponent;
+
+    final existing = await RpsNamedOpponents.getNamedOpponent(opponentName);
+    if (!mounted) return;
+    if (existing != null) {
+      // Name already exists: treat as selecting the saved opponent (locked gender).
+      effectiveGender = existing.lastKnownStyle.gender;
+      archetypeGuess = existing.lastKnownStyle.archetype;
+      seedRounds = existing.recentRounds.map(roundRecordFromJson).whereType<RoundRecord>().toList(growable: false);
+      selectionType = OpponentSelectionType.saved;
     }
 
-    final mode = await _dialogPickMode(context: context, initial: saved?.mode ?? RpsMode.endless);
+    final mode = await _dialogPickMode(context: context, initial: settings?.mode ?? RpsMode.endless);
     if (!mounted || mode == null) return;
 
     await RpsSettingsV2.save(
@@ -144,7 +145,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
       },
       savedName: savedName,
       newNameHint: opponentName,
-      gender: gender,
+      gender: effectiveGender,
       mode: mode,
     );
 
@@ -153,10 +154,10 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
         selectionType: selectionType,
         savedName: savedName,
         opponentName: opponentName,
-        gender: gender,
+        gender: effectiveGender,
         mode: mode,
-        archetypeGuess: null,
-        seedRounds: null,
+        archetypeGuess: archetypeGuess,
+        seedRounds: seedRounds,
       ),
     );
   }
@@ -170,187 +171,262 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
         foregroundColor: const Color(0xFFF0F9FF),
         title: const Text('RPS'),
       ),
-      body: const Center(
-        child: Text(
-          'Starting…',
-          style: TextStyle(color: Color(0xFFBAE6FD)),
-        ),
+      body: FutureBuilder(
+        future: Future.wait([_settings, _recentNames]),
+        builder: (context, snapshot) {
+          final settings = snapshot.hasData ? snapshot.data![0] as RpsSettingsV2Snapshot? : null;
+          final names = snapshot.hasData ? snapshot.data![1] as List<String> : const <String>[];
+
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Choose opponent',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFFF0F9FF)),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Pick someone you’ve played before, or start fresh.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFBAE6FD)),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: names.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No saved opponents yet.',
+                            style: TextStyle(color: Color(0xFF93C5FD)),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: names.length,
+                          separatorBuilder: (context, index) => const SizedBox(height: 10),
+                          itemBuilder: (context, idx) {
+                            final n = names[idx];
+                            return FutureBuilder(
+                              future: RpsNamedOpponents.getNamedOpponent(n),
+                              builder: (context, oppSnap) {
+                                final opp = oppSnap.data;
+                                final subtitle = opp == null
+                                    ? ''
+                                    : 'Record: ${opp.stats.wins}-${opp.stats.losses} · Last read: ${archetypeLabel[opp.lastKnownStyle.archetype]}';
+                                return Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0369A1),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFF38BDF8), width: 2),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => _startSaved(n, settings),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                n,
+                                                style: const TextStyle(
+                                                  color: Color(0xFF6EE7B7),
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              if (subtitle.isNotEmpty) ...[
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  subtitle,
+                                                  style: const TextStyle(color: Color(0xFFE0F2FE), fontSize: 13),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Delete',
+                                        onPressed: () async {
+                                          final confirm = await showDialog<bool>(
+                                            context: context,
+                                            builder: (context) => AlertDialog(
+                                              title: const Text('Delete opponent?'),
+                                              content: Text('This will remove "$n" and its local history.'),
+                                              actions: [
+                                                TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+                                                TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+                                              ],
+                                            ),
+                                          );
+                                          if (confirm != true || !mounted) return;
+                                          await RpsNamedOpponents.deleteOpponent(n);
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _recentNames = RpsNamedOpponents.getRecentNames();
+                                          });
+                                        },
+                                        icon: const Icon(Icons.delete_outline, color: Color(0xFFE0F2FE)),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => _startNew(settings),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0EA5E9),
+                          foregroundColor: const Color(0xFFF0F9FF),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: const Text('New opponent', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _startAnonymous(settings),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFF0F9FF),
+                          side: const BorderSide(color: Color(0xFF38BDF8), width: 2),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: const Text('Anonymous', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-class _SelectionResult {
-  final OpponentSelectionType type;
-  final String? savedName;
-  const _SelectionResult(this.type, this.savedName);
-}
-
-Future<_SelectionResult?> _dialogSelectOpponent({
-  required BuildContext context,
-  required OpponentSelectionType initialType,
-  required String? initialSavedName,
-}) async {
-  return showDialog<_SelectionResult>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) {
-      OpponentSelectionType type = initialType;
-      String? savedName = initialSavedName;
-
-      return StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: const Text('Choose opponent'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownMenu<OpponentSelectionType>(
-                  initialSelection: type,
-                  label: const Text('Type'),
-                  dropdownMenuEntries: const [
-                    DropdownMenuEntry(value: OpponentSelectionType.saved, label: 'Saved opponent'),
-                    DropdownMenuEntry(value: OpponentSelectionType.newOpponent, label: 'New opponent'),
-                    DropdownMenuEntry(value: OpponentSelectionType.anonymous, label: 'Anonymous (no save)'),
-                  ],
-                  onSelected: (v) => setState(() => type = v ?? OpponentSelectionType.anonymous),
-                ),
-                if (type == OpponentSelectionType.saved)
-                  FutureBuilder(
-                    future: RpsNamedOpponents.getRecentNames(),
-                    builder: (context, snapshot) {
-                      final names = snapshot.data ?? const <String>[];
-                      final initial =
-                          (savedName != null && names.contains(savedName)) ? savedName : (names.isNotEmpty ? names.first : null);
-                      return DropdownMenu<String>(
-                        initialSelection: initial,
-                        label: const Text('Select saved opponent'),
-                        dropdownMenuEntries: [
-                          for (final n in names) DropdownMenuEntry(value: n, label: n),
-                        ],
-                        onSelected: (v) => setState(() => savedName = v),
-                      );
-                    },
-                  ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () {
-                  if (type == OpponentSelectionType.saved && (savedName == null || savedName!.trim().isEmpty)) return;
-                  Navigator.of(context).pop(_SelectionResult(type, savedName));
-                },
-                child: const Text('Continue'),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
-}
-
 Future<OpponentGender?> _dialogPickGender({required BuildContext context, required OpponentGender initial}) {
   return showDialog<OpponentGender>(
     context: context,
-    barrierDismissible: false,
-    builder: (context) {
-      OpponentGender gender = initial;
-      return StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Opponent gender'),
-          content: DropdownMenu<OpponentGender>(
-            initialSelection: gender,
-            label: const Text('Gender'),
-            dropdownMenuEntries: const [
-              DropdownMenuEntry(value: OpponentGender.male, label: 'Male'),
-              DropdownMenuEntry(value: OpponentGender.female, label: 'Female'),
-            ],
-            onSelected: (v) => setState(() => gender = v ?? OpponentGender.female),
+    barrierDismissible: true,
+    builder: (context) => AlertDialog(
+      title: const Text('Opponent gender'),
+      content: Row(
+        children: [
+          Expanded(
+            child: _choiceButton(
+              label: 'Male',
+              selected: initial == OpponentGender.male,
+              onTap: () => Navigator.of(context).pop(OpponentGender.male),
+            ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.of(context).pop(gender), child: const Text('Continue')),
-          ],
-        ),
-      );
-    },
+          const SizedBox(width: 12),
+          Expanded(
+            child: _choiceButton(
+              label: 'Female',
+              selected: initial == OpponentGender.female,
+              onTap: () => Navigator.of(context).pop(OpponentGender.female),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
 Future<RpsMode?> _dialogPickMode({required BuildContext context, required RpsMode initial}) {
   return showDialog<RpsMode>(
     context: context,
-    barrierDismissible: false,
-    builder: (context) {
-      RpsMode mode = initial;
-      return StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Mode'),
-          content: DropdownMenu<RpsMode>(
-            initialSelection: mode,
-            label: const Text('Mode'),
-            dropdownMenuEntries: const [
-              DropdownMenuEntry(value: RpsMode.endless, label: 'Endless'),
-              DropdownMenuEntry(value: RpsMode.firstTo5, label: 'First to 5'),
-            ],
-            onSelected: (v) => setState(() => mode = v ?? RpsMode.endless),
+    barrierDismissible: true,
+    builder: (context) => AlertDialog(
+      title: const Text('Mode'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _choiceButton(
+            label: 'Endless',
+            selected: initial == RpsMode.endless,
+            onTap: () => Navigator.of(context).pop(RpsMode.endless),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.of(context).pop(mode), child: const Text('Continue')),
-          ],
-        ),
-      );
-    },
+          const SizedBox(height: 12),
+          _choiceButton(
+            label: 'First to 5',
+            selected: initial == RpsMode.firstTo5,
+            onTap: () => Navigator.of(context).pop(RpsMode.firstTo5),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
-class _NewSaveResult {
-  final bool save;
-  final String name;
-  const _NewSaveResult({required this.save, required this.name});
+Widget _choiceButton({
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+}) {
+  return InkWell(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF0F4A66) : const Color(0xFF0B3B52),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF38BDF8), width: 2),
+      ),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Color(0xFFE0F2FE),
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  );
 }
 
-Future<_NewSaveResult?> _dialogNewOpponentSave({required BuildContext context, required String initialName}) {
-  return showDialog<_NewSaveResult>(
+Future<String?> _dialogPickOpponentName({required BuildContext context, required String initialName}) {
+  return showDialog<String>(
     context: context,
-    barrierDismissible: false,
+    barrierDismissible: true,
     builder: (context) {
-      bool save = initialName.trim().isNotEmpty;
       final controller = TextEditingController(text: initialName);
 
-      return StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Save opponent?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SwitchListTile(
-                title: const Text('Save this opponent'),
-                value: save,
-                onChanged: (v) => setState(() => save = v),
-              ),
-              if (save)
-                TextField(
-                  controller: controller,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-            TextButton(
-              onPressed: () {
-                final name = normalizeOpponentName(controller.text);
-                if (save && name.isEmpty) return;
-                Navigator.of(context).pop(_NewSaveResult(save: save, name: name));
-              },
-              child: const Text('Continue'),
+      void submit() {
+        final name = normalizeOpponentName(controller.text);
+        if (name.isEmpty) return;
+        Navigator.of(context).pop(name);
+      }
+
+      return AlertDialog(
+        title: const Text('Opponent name'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(labelText: 'Name'),
+              textCapitalization: TextCapitalization.words,
+              autofocus: true,
+              onSubmitted: (_) => submit(),
+            ),
+            const SizedBox(height: 16),
+            _choiceButton(
+              label: 'Start',
+              selected: initialName.trim().isNotEmpty,
+              onTap: submit,
             ),
           ],
         ),
