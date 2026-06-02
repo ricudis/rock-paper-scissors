@@ -217,6 +217,24 @@ Choice chooseStrategicMove(RpsStrategyState state, Random rng) {
   }
 
   final prediction = predictOpponentMoveMixture(state);
+  final history = state.roundHistory;
+  final last = history.last;
+
+  if (history.length >= 2) {
+    final prev = history[history.length - 2];
+    if (prev.opponentChoice == last.opponentChoice) {
+      return losesTo(last.opponentChoice);
+    }
+  }
+
+  if (last.outcome == Outcome.win) {
+    return beats(last.ourChoice);
+  }
+
+  if (last.outcome == Outcome.lose) {
+    return beats(last.opponentChoice);
+  }
+
   return beats(_argmax(prediction));
 }
 
