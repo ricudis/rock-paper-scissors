@@ -1,0 +1,178 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../rps/local_stats.dart';
+import '../rps/profiles.dart';
+import '../rps/rps.dart';
+import '../rps/strategy.dart';
+
+class GamePage extends StatefulWidget {
+  const GamePage({
+    super.key,
+    required this.gender,
+    required this.archetype,
+    required this.mode,
+  });
+
+  final OpponentGender gender;
+  final OpponentArchetype archetype;
+  final RpsMode mode;
+
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> {
+  late RpsStrategyState state;
+  late OpponentStyle opponentStyle;
+  final rng = Random();
+
+  int wins = 0;
+  int losses = 0;
+  int winStreak = 0;
+
+  Choice myChoice = Choice.rock;
+  bool locked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    opponentStyle = OpponentStyle(gender: widget.gender, archetype: widget.archetype);
+    state = createStrategyState(gender: widget.gender, archetype: widget.archetype);
+    _startRound();
+  }
+
+  void _startRound() {
+    setState(() {
+      locked = false;
+      myChoice = chooseStrategicMove(state, rng);
+    });
+  }
+
+  Future<void> _onOpponent(Choice opp) async {
+    if (locked) return;
+    setState(() => locked = true);
+
+    final outcome = getOutcome(yours: myChoice, opponent: opp);
+    if (outcome == Outcome.win) {
+      wins++;
+      winStreak++;
+    } else if (outcome == Outcome.lose) {
+      losses++;
+      winStreak = 0;
+    }
+
+    state = recordRound(
+      state,
+      RoundRecord(ourChoice: myChoice, opponentChoice: opp, outcome: outcome),
+    );
+
+    await RpsLocalStats.recordRoundForOpponent(
+      style: opponentStyle,
+      outcome: outcome,
+      currentWinStreak: winStreak,
+    );
+
+    if (widget.mode == RpsMode.firstTo5 && wins >= 5 && mounted) {
+      _showMatchEnd();
+      return;
+    }
+
+    // Micropause before next round.
+    await Future<void>.delayed(const Duration(milliseconds: 320));
+    if (!mounted) return;
+    _startRound();
+  }
+
+  void _showMatchEnd() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Match won!'),
+        content: Text('Final: $wins-$losses'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Play again'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = widget.mode == RpsMode.firstTo5 ? '/5' : '';
+    final reading = topInferredStyle(state);
+    final hint = (losses >= 2 || winStreak == 0) ? strategyHint(state) : null;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF1A3A5C),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF1A3A5C),
+        foregroundColor: const Color(0xFFF0F9FF),
+        title: Text(widget.mode == RpsMode.firstTo5 ? 'First to 5' : 'Endless'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text('Wins: $wins$goal   Losses: $losses',
+                style: const TextStyle(color: Color(0xFFF0F9FF), fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            if (reading != null)
+              Text(
+                'Reading: ${reading.style.gender.name}, ${archetypeLabel[reading.style.archetype]} (${(reading.confidence * 100).round()}%)',
+                style: const TextStyle(color: Color(0xFFBAE6FD)),
+              ),
+            if (hint != null) ...[
+              const SizedBox(height: 8),
+              Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 13)),
+            ],
+            const Spacer(),
+            Text(choiceEmoji(myChoice), style: const TextStyle(fontSize: 120)),
+            const SizedBox(height: 14),
+            Text('You played: ${choiceLabel(myChoice)}',
+                style: const TextStyle(color: Color(0xFFF0F9FF), fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            const Text('What did your opponent play?', style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 16)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                for (final c in rpsChoices)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: ElevatedButton(
+                        onPressed: locked ? null : () => _onOpponent(c),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0EA5E9),
+                          foregroundColor: const Color(0xFFF0F9FF),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(choiceEmoji(c), style: const TextStyle(fontSize: 28)),
+                            const SizedBox(height: 6),
+                            Text(choiceLabel(c), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

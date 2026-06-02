@@ -1,0 +1,277 @@
+import 'dart:math';
+
+import 'profiles.dart';
+import 'rps.dart';
+
+class RoundRecord {
+  final Choice ourChoice;
+  final Choice opponentChoice;
+  final Outcome outcome;
+
+  const RoundRecord({
+    required this.ourChoice,
+    required this.opponentChoice,
+    required this.outcome,
+  });
+}
+
+class RpsStrategyState {
+  final OpponentGender gender;
+  final OpponentArchetype archetype;
+  final List<RoundRecord> roundHistory;
+  final Map<String, double> styleBeliefs;
+
+  const RpsStrategyState({
+    required this.gender,
+    required this.archetype,
+    required this.roundHistory,
+    required this.styleBeliefs,
+  });
+
+  RpsStrategyState copyWith({
+    List<RoundRecord>? roundHistory,
+    Map<String, double>? styleBeliefs,
+  }) =>
+      RpsStrategyState(
+        gender: gender,
+        archetype: archetype,
+        roundHistory: roundHistory ?? this.roundHistory,
+        styleBeliefs: styleBeliefs ?? this.styleBeliefs,
+      );
+}
+
+Map<String, double> _normalizeBeliefs(Map<String, double> b) {
+  final sum = b.values.fold<double>(0, (s, v) => s + v);
+  if (sum <= 0) return b;
+  return {for (final e in b.entries) e.key: e.value / sum};
+}
+
+Choice _weightedChoice(Map<Choice, double> weights, Random rng) {
+  final r = rng.nextDouble();
+  double c = 0;
+  for (final choice in rpsChoices) {
+    c += weights[choice] ?? 0;
+    if (r <= c) return choice;
+  }
+  return rpsChoices.last;
+}
+
+Map<Choice, double> _normalizeChoiceWeights(Map<Choice, double> w) {
+  final sum = rpsChoices.fold<double>(0, (s, c) => s + (w[c] ?? 0));
+  if (sum <= 0) return w;
+  return {for (final c in rpsChoices) c: (w[c] ?? 0) / sum};
+}
+
+Map<Choice, double> _baselineWeights(OpponentStyle style) {
+  var w = <Choice, double>{Choice.rock: 0.37, Choice.paper: 0.33, Choice.scissors: 0.30};
+
+  if (style.gender == OpponentGender.male) {
+    w[Choice.rock] = w[Choice.rock]! + 0.08;
+    w[Choice.paper] = w[Choice.paper]! - 0.04;
+    w[Choice.scissors] = w[Choice.scissors]! - 0.04;
+  }
+  if (style.archetype == OpponentArchetype.aggressive) {
+    w[Choice.rock] = w[Choice.rock]! + 0.08;
+    w[Choice.paper] = w[Choice.paper]! - 0.04;
+    w[Choice.scissors] = w[Choice.scissors]! - 0.04;
+  }
+  if (style.archetype == OpponentArchetype.chaotic) {
+    w = {Choice.rock: 0.34, Choice.paper: 0.33, Choice.scissors: 0.33};
+  }
+  return _normalizeChoiceWeights(w);
+}
+
+Map<Choice, double> _multiplyWeights(Map<Choice, double> w, Map<Choice, double> factors) {
+  final out = {...w};
+  for (final c in rpsChoices) {
+    final f = factors[c];
+    if (f != null) out[c] = out[c]! * f;
+  }
+  return _normalizeChoiceWeights(out);
+}
+
+Choice _argmax(Map<Choice, double> w) {
+  Choice best = Choice.rock;
+  double bestVal = -1;
+  for (final c in rpsChoices) {
+    final v = w[c] ?? 0;
+    if (v > bestVal) {
+      bestVal = v;
+      best = c;
+    }
+  }
+  return best;
+}
+
+OpponentStyle? _styleFromKey(String key) {
+  final parts = key.split(':');
+  if (parts.length != 2) return null;
+  final g = OpponentGender.values.where((e) => e.name == parts[0]).cast<OpponentGender?>().firstWhere((e) => e != null, orElse: () => null);
+  final a = OpponentArchetype.values.where((e) => e.name == parts[1]).cast<OpponentArchetype?>().firstWhere((e) => e != null, orElse: () => null);
+  if (g == null || a == null) return null;
+  return OpponentStyle(gender: g, archetype: a);
+}
+
+RpsStrategyState createStrategyState({
+  required OpponentGender gender,
+  required OpponentArchetype archetype,
+}) {
+  final beliefs = <String, double>{};
+  for (final s in allStyles()) {
+    final sameGender = s.gender == gender ? 1.35 : 1.0;
+    final sameArch = s.archetype == archetype ? 1.75 : 1.0;
+    beliefs[s.key] = sameGender * sameArch;
+  }
+  return RpsStrategyState(
+    gender: gender,
+    archetype: archetype,
+    roundHistory: const [],
+    styleBeliefs: _normalizeBeliefs(beliefs),
+  );
+}
+
+Map<Choice, double> _predictOpponentMoveForStyle(RpsStrategyState state, OpponentStyle style) {
+  var weights = _baselineWeights(style);
+  final history = state.roundHistory;
+
+  if (history.isEmpty) {
+    final opener = style.archetype == OpponentArchetype.aggressive
+        ? 1.22
+        : style.archetype == OpponentArchetype.chaotic
+            ? 1.0
+            : 1.15;
+    return _multiplyWeights(weights, {Choice.rock: opener});
+  }
+
+  final last = history.last;
+  final opponentLast = last.opponentChoice;
+  final ourLast = last.ourChoice;
+
+  if (style.archetype == OpponentArchetype.copycat) {
+    weights = _multiplyWeights(weights, {ourLast: 1.35});
+  }
+
+  if (history.length >= 2) {
+    final prev = history[history.length - 2];
+    if (prev.opponentChoice == opponentLast) {
+      final repeatPenalty = style.archetype == OpponentArchetype.aggressive
+          ? 0.22
+          : style.archetype == OpponentArchetype.chaotic
+              ? 0.55
+              : 0.15;
+      final altBoost = style.archetype == OpponentArchetype.analyst ? 1.55 : 1.4;
+      weights = _multiplyWeights(weights, {
+        opponentLast: repeatPenalty,
+        beats(opponentLast): altBoost,
+        losesTo(opponentLast): altBoost,
+      });
+    }
+  }
+
+  if (last.outcome == Outcome.win) {
+    final avoidLoss = style.archetype == OpponentArchetype.analyst ? 0.18 : 0.25;
+    final pressWin = style.archetype == OpponentArchetype.aggressive ? 1.85 : 1.6;
+    weights = _multiplyWeights(weights, {opponentLast: avoidLoss, ourLast: pressWin});
+  } else if (last.outcome == Outcome.lose) {
+    final chaseWin = style.archetype == OpponentArchetype.aggressive
+        ? 2.45
+        : style.archetype == OpponentArchetype.chaotic
+            ? 1.4
+            : 2.2;
+    weights = _multiplyWeights(weights, {opponentLast: chaseWin});
+  } else {
+    weights = _multiplyWeights(weights, {opponentLast: 0.7, ourLast: 0.7});
+  }
+
+  return weights;
+}
+
+Map<Choice, double> predictOpponentMoveMixture(RpsStrategyState state) {
+  final out = <Choice, double>{Choice.rock: 0, Choice.paper: 0, Choice.scissors: 0};
+  for (final e in state.styleBeliefs.entries) {
+    if (e.value <= 0) continue;
+    final style = _styleFromKey(e.key);
+    if (style == null) continue;
+    final pred = _predictOpponentMoveForStyle(state, style);
+    for (final c in rpsChoices) {
+      out[c] = out[c]! + (pred[c] ?? 0) * e.value;
+    }
+  }
+  return _normalizeChoiceWeights(out);
+}
+
+Choice chooseStrategicMove(RpsStrategyState state, Random rng) {
+  if (state.roundHistory.isEmpty) {
+    final prediction = predictOpponentMoveMixture(state);
+    final strategic = <Choice, double>{Choice.rock: 0, Choice.paper: 0, Choice.scissors: 0};
+    for (final opp in rpsChoices) {
+      strategic[beats(opp)] = strategic[beats(opp)]! + (prediction[opp] ?? 0);
+    }
+    final s = _normalizeChoiceWeights(strategic);
+    const blend = 0.7;
+    final uniform = 1 / rpsChoices.length;
+    final blended = <Choice, double>{
+      for (final c in rpsChoices) c: (s[c] ?? 0) * blend + uniform * (1 - blend)
+    };
+    return _weightedChoice(_normalizeChoiceWeights(blended), rng);
+  }
+
+  final prediction = predictOpponentMoveMixture(state);
+  return beats(_argmax(prediction));
+}
+
+RpsStrategyState recordRound(RpsStrategyState state, RoundRecord record) {
+  final updated = {...state.styleBeliefs};
+  for (final k in updated.keys.toList()) {
+    final style = _styleFromKey(k);
+    if (style == null) continue;
+    final pred = _predictOpponentMoveForStyle(state, style);
+    final likelihood = max(0.03, pred[record.opponentChoice] ?? 0);
+    updated[k] = updated[k]! * likelihood;
+  }
+  return state.copyWith(
+    roundHistory: [...state.roundHistory, record],
+    styleBeliefs: _normalizeBeliefs(updated),
+  );
+}
+
+({OpponentStyle style, double confidence})? topInferredStyle(RpsStrategyState state) {
+  String? bestKey;
+  double best = -1;
+  for (final e in state.styleBeliefs.entries) {
+    if (e.value > best) {
+      best = e.value;
+      bestKey = e.key;
+    }
+  }
+  if (bestKey == null) return null;
+  final style = _styleFromKey(bestKey);
+  if (style == null) return null;
+  return (style: style, confidence: best);
+}
+
+String strategyHint(RpsStrategyState state) {
+  final top = topInferredStyle(state);
+  if (top == null) return 'We’re tracking patterns and countering the most likely move.';
+
+  final last = state.roundHistory.isEmpty ? null : state.roundHistory.last;
+  final style = top.style;
+
+  if (last == null) {
+    return style.archetype == OpponentArchetype.aggressive
+        ? 'Openings often start with rock — we counter that.'
+        : 'We start by countering common openings.';
+  }
+
+  return switch (style.archetype) {
+    OpponentArchetype.copycat => 'They may mirror what worked — we counter the mirror.',
+    OpponentArchetype.aggressive => 'They may press rock or repeat after wins — we counter the press.',
+    OpponentArchetype.chaotic => 'They look more random — we play the highest-win counter.',
+    OpponentArchetype.analyst => last.outcome == Outcome.lose
+        ? 'They may chase the win after a loss — we counter the chase.'
+        : last.outcome == Outcome.win
+            ? 'They may avoid the losing move — we counter the adjustment.'
+            : 'We’re tracking patterns and countering the most likely move.',
+  };
+}
+
