@@ -51,9 +51,21 @@ Player override when they know the opponent; today only a soft prior via saved `
 
 “Model was right N/last 10 rounds” for the current opponent.
 
+### Mixture inspector (teaching)
+
+Optional expandable panel for the current round: predicted rock / paper / scissors %, top-2 archetypes with confidence, and how much the CR blend contributes. Surfaces `predictOpponentMoveMixture` without changing move choice — for players who want to learn the model, not a cheat sheet for the next tap.
+
+### Session move histogram
+
+In-match bar or strip of **reported** opponent moves (this session only). Quick visual for rock-heavy runs or shifts mid-match; complements Reading text and a future round timeline.
+
 ---
 
 ## Gameplay depth
+
+### Training lab
+
+Setup path that **locks a single simulated archetype** (Aggressive, Copycat, etc.) so players drill one style. Does not write to named-opponent beliefs or pollute saved profiles — distinct from soft `archetypeGuess` prior and from player “archetype lock” on a real person.
 
 ### Confidence / speed bonus
 
@@ -107,9 +119,29 @@ Hidden move → handoff → guess; no network.
 
 Quiz → archetype priors (“overthink?” → Analyst, etc.).
 
+### Opponent notes
+
+Free-text note on saved opponents (e.g. “tilts to rock when losing”), shown on the setup list card and editable from profile. Persisted with `named_opponents` JSON — human memory on top of model beliefs.
+
+### Quick rematch
+
+From match-end dialog or app bar: restart **same** opponent, gender, and mode without returning to the setup list. Distinct from **New tournament** (score reset, stay in match) and **Back to setup** (full navigation).
+
+### Match recap share
+
+After First to 5 or on demand: copy/share a short text recap — score, final Reading, last N rounds, tournament you–them vs named opponent. Uses local state only; no backend.
+
 ---
 
 ## Meta / collection
+
+### Stats dashboard
+
+Single screen aggregating existing prefs: lifetime round W–L–D, best streaks, per-archetype `Record` from `RpsLocalStats`, named-opponent leaderboard (games + matches). Read-only over current storage keys; no new analytics pipeline.
+
+### Backup & restore
+
+Export/import one JSON file (or clipboard) for opponent stats, named profiles, and settings — device migration and peace of mind before uninstall.
 
 ### Achievements
 
@@ -151,6 +183,13 @@ Shake/tilt to confirm guess.
 2. **Survival / Best of 7** — session closure without algorithm changes.
 3. **Sound + reveal beat** — feel pass on existing loop.
 
+**Also approved (Jun 2026)** — good next docs/implementation batch:
+
+4. **Quick rematch + match recap share** — low friction replay and bragging; UI + string formatting only.
+5. **Mixture inspector + session histogram** — teaching UI; reuses prediction output and round history.
+6. **Stats dashboard + backup & restore** — trust and continuity; reads/writes existing prefs.
+7. **Training lab + opponent notes** — learning loop and human context on saved names.
+
 Tracked todos: [plans.md](../plans.md) (`pick-direction` and completed milestones).
 
 ---
@@ -159,3 +198,5 @@ Tracked todos: [plans.md](../plans.md) (`pick-direction` and completed milestone
 
 - Online multiplayer
 - Store leaderboards without a backend
+- **Mis-tap undo** — rejected Jun 2026 (stats/belief integrity vs. honesty tradeoff)
+- **Blitz timer** — rejected Jun 2026 (pressure without clear tie to core reading hook)

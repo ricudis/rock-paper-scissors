@@ -135,7 +135,7 @@ Examples:
 - “If they repeat, this counters it.” (via tactical play, not always literal hint text)
 - “They may avoid the losing move — we counter the adjustment.”
 
-Future: optional Hint button, show top-2 archetypes ([ideas](ideas.md)).
+Future: optional Hint button, show top-2 archetypes, mixture inspector, session histogram ([ideas](ideas.md)).
 
 ---
 

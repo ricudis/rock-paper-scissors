@@ -96,6 +96,10 @@ Next implementation order ([ideas](game/ideas.md#suggested-priority)):
 1. Round timeline + optional hint control
 2. Extra match modes (Survival / Best of 7)
 3. Presentation juice (sound, reveal beat)
+4. Quick rematch + match recap share (approved Jun 2026)
+5. Mixture inspector + session histogram
+6. Stats dashboard + backup & restore
+7. Training lab + opponent notes
 
 ---
 
