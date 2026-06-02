@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ui/game_page.dart';
+import 'ui/splash_page.dart';
 import 'ui/setup_flow_page.dart';
 
 void main() {
@@ -31,6 +32,8 @@ class _Root extends StatefulWidget {
 }
 
 class _RootState extends State<_Root> {
+  bool _showSplash = true;
+
   void _start(SetupFlowResult result) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -46,5 +49,12 @@ class _RootState extends State<_Root> {
   }
 
   @override
-  Widget build(BuildContext context) => SetupFlowPage(onStart: _start);
+  Widget build(BuildContext context) {
+    if (_showSplash) {
+      return SplashPage(
+        onDone: () => setState(() => _showSplash = false),
+      );
+    }
+    return SetupFlowPage(onStart: _start);
+  }
 }
