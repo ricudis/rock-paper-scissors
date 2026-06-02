@@ -230,9 +230,7 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                               future: RpsNamedOpponents.getNamedOpponent(n),
                               builder: (context, oppSnap) {
                                 final opp = oppSnap.data;
-                                final subtitle = opp == null
-                                    ? ''
-                                    : 'Record: ${opp.stats.wins}-${opp.stats.losses} · Last read: ${archetypeLabel[opp.lastKnownStyle.archetype]}';
+                                final subtitle = opp == null ? '' : formatNamedOpponentListSubtitle(opp);
                                 return Container(
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(

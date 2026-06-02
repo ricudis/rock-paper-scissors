@@ -10,11 +10,11 @@ The core hook is **reading people / patterns**: the app is your strategist; you 
 
 - Reverse-RPS loop (engine picks your move; you guess opponent)
 - Gender priors + **live archetype inference** (Aggressive, Copycat, Chaotic, Analyst)
-- **Endless** and **First to 5**; match-end dialog with play again
+- **Endless** and **First to 5**; tournament ends at 5 wins or 5 losses; **New tournament** / **Back to setup** dialog
 - Reading line + SnackBar on read change; **conditional hints** (`losses ≥ 2` or `winStreak == 0`)
 - Micropause with WIN/LOSE/DRAW feedback (~650ms); locked buttons during pause
-- Per-style stats (`Record: W–L` on setup cards / saved list)
-- **Named opponents** with gender lock, last read, seeded rounds (≤20) and beliefs
+- Per-style stats (`Record: W–L` on archetype setup cards)
+- **Named opponents** with lifetime **Games W–L–D**, **Matches you–them**, last read, seeded rounds (≤20) and beliefs
 - Bayesian beliefs + adaptive prior mix + **CR blend** in predictions
 - Saved-opponent delete; recent-name chips
 

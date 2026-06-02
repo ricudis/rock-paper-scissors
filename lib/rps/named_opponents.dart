@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'local_stats.dart';
 import 'profiles.dart';
 import 'rps.dart';
 import 'strategy.dart';
@@ -40,8 +39,78 @@ class NamedOpponentProfile {
   }
 }
 
+/// Lifetime round and tournament totals for one named opponent.
+class NamedOpponentLifetimeStats {
+  final int roundWins;
+  final int roundLosses;
+  final int roundDraws;
+  final int matchWins;
+  final int opponentMatchWins;
+  final int bestWinStreak;
+
+  const NamedOpponentLifetimeStats({
+    required this.roundWins,
+    required this.roundLosses,
+    required this.roundDraws,
+    required this.matchWins,
+    required this.opponentMatchWins,
+    required this.bestWinStreak,
+  });
+
+  int get rounds => roundWins + roundLosses + roundDraws;
+
+  factory NamedOpponentLifetimeStats.empty() => const NamedOpponentLifetimeStats(
+        roundWins: 0,
+        roundLosses: 0,
+        roundDraws: 0,
+        matchWins: 0,
+        opponentMatchWins: 0,
+        bestWinStreak: 0,
+      );
+
+  NamedOpponentLifetimeStats copyWith({
+    int? roundWins,
+    int? roundLosses,
+    int? roundDraws,
+    int? matchWins,
+    int? opponentMatchWins,
+    int? bestWinStreak,
+  }) =>
+      NamedOpponentLifetimeStats(
+        roundWins: roundWins ?? this.roundWins,
+        roundLosses: roundLosses ?? this.roundLosses,
+        roundDraws: roundDraws ?? this.roundDraws,
+        matchWins: matchWins ?? this.matchWins,
+        opponentMatchWins: opponentMatchWins ?? this.opponentMatchWins,
+        bestWinStreak: bestWinStreak ?? this.bestWinStreak,
+      );
+
+  Map<String, Object?> toJson() => {
+        'roundWins': roundWins,
+        'roundLosses': roundLosses,
+        'roundDraws': roundDraws,
+        'matchWins': matchWins,
+        'opponentMatchWins': opponentMatchWins,
+        'bestWinStreak': bestWinStreak,
+        'rounds': rounds,
+      };
+
+  factory NamedOpponentLifetimeStats.fromJson(Map<String, Object?> json) {
+    final legacyWins = (json['wins'] as num?)?.toInt();
+    final legacyLosses = (json['losses'] as num?)?.toInt();
+    return NamedOpponentLifetimeStats(
+      roundWins: (json['roundWins'] as num?)?.toInt() ?? legacyWins ?? 0,
+      roundLosses: (json['roundLosses'] as num?)?.toInt() ?? legacyLosses ?? 0,
+      roundDraws: (json['roundDraws'] as num?)?.toInt() ?? 0,
+      matchWins: (json['matchWins'] as num?)?.toInt() ?? 0,
+      opponentMatchWins: (json['opponentMatchWins'] as num?)?.toInt() ?? 0,
+      bestWinStreak: (json['bestWinStreak'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class NamedOpponentStats {
-  final RpsOpponentStats stats;
+  final NamedOpponentLifetimeStats stats;
   final OpponentStyle lastKnownStyle;
   final List<Map<String, Object?>> recentRounds;
   final Map<String, double>? styleBeliefs;
@@ -99,12 +168,19 @@ class NamedOpponentStats {
     }
 
     return NamedOpponentStats(
-      stats: RpsOpponentStats.fromJson(statsJson.cast<String, Object?>()),
+      stats: NamedOpponentLifetimeStats.fromJson(statsJson.cast<String, Object?>()),
       lastKnownStyle: OpponentStyle(gender: gender, archetype: archetype),
       recentRounds: recentRounds,
       styleBeliefs: styleBeliefs,
     );
   }
+}
+
+String formatNamedOpponentListSubtitle(NamedOpponentStats opp) {
+  final s = opp.stats;
+  final read = archetypeLabel[opp.lastKnownStyle.archetype] ?? opp.lastKnownStyle.archetype.name;
+  return 'Games: ${s.roundWins}-${s.roundLosses}-${s.roundDraws} · '
+      'Matches: ${s.matchWins}-${s.opponentMatchWins} · Last read: $read';
 }
 
 RoundRecord? roundRecordFromJson(Map<String, Object?> json) {
@@ -199,11 +275,11 @@ class RpsNamedOpponents {
     final all = await _loadAll();
 
     final prev = all[key];
-    final prevStats = prev?.stats ?? RpsOpponentStats.empty();
+    final prevStats = prev?.stats ?? NamedOpponentLifetimeStats.empty();
     final nextStats = prevStats.copyWith(
-      rounds: prevStats.rounds + 1,
-      wins: prevStats.wins + (outcome == Outcome.win ? 1 : 0),
-      losses: prevStats.losses + (outcome == Outcome.lose ? 1 : 0),
+      roundWins: prevStats.roundWins + (outcome == Outcome.win ? 1 : 0),
+      roundLosses: prevStats.roundLosses + (outcome == Outcome.lose ? 1 : 0),
+      roundDraws: prevStats.roundDraws + (outcome == Outcome.draw ? 1 : 0),
       bestWinStreak: currentWinStreak > prevStats.bestWinStreak ? currentWinStreak : prevStats.bestWinStreak,
     );
 
@@ -227,6 +303,33 @@ class RpsNamedOpponents {
         styleBeliefs: styleBeliefs,
       ),
     );
+  }
+
+  /// Call once when a First-to-5 tournament ends for a named opponent.
+  static Future<void> recordMatchResult({
+    required String name,
+    required bool playerWon,
+  }) async {
+    final key = normalizeOpponentName(name);
+    if (key.isEmpty) return;
+    final all = await _loadAll();
+    final prev = all[key];
+    if (prev == null) return;
+
+    final prevStats = prev.stats;
+    final nextStats = prevStats.copyWith(
+      matchWins: prevStats.matchWins + (playerWon ? 1 : 0),
+      opponentMatchWins: prevStats.opponentMatchWins + (playerWon ? 0 : 1),
+    );
+
+    all[key] = NamedOpponentStats(
+      stats: nextStats,
+      lastKnownStyle: prev.lastKnownStyle,
+      recentRounds: prev.recentRounds,
+      styleBeliefs: prev.styleBeliefs,
+    );
+    await _saveAll(all);
+    await _touchRecentName(key);
   }
 
   static Future<void> deleteOpponent(String name) async {

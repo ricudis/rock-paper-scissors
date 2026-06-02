@@ -48,7 +48,7 @@ flowchart LR
 3. **Player input** — Tap opponent move; buttons **lock** immediately (no double-tap).
 4. **Outcome** — Score, streak, `recordRound`, stats, optional named-opponent save.
 5. **Micropause** — **650ms** with colored WIN / LOSE / DRAW text, then next round.
-6. **Match end** — **First to 5** only: dialog at 5 wins (“Play again” resets match; “Back to setup” pops navigation).
+6. **Tournament end** — **First to 5** only: ends at **5 wins or 5 losses**; dialog offers **New tournament** (reset in-match score, stay on game) or **Back to setup**.
 
 **Match reset** (app bar): clears score and rebuilds strategy state; re-applies seed rounds/beliefs for saved opponents.
 
@@ -64,7 +64,7 @@ flowchart LR
 
 Draws are visible but **do not** change win/loss counters.
 
-**First to 5:** ends when **wins ≥ 5** (losses shown in summary only).
+**First to 5:** ends when **wins ≥ 5** (you win the tournament) or **losses ≥ 5** (opponent wins). Lifetime tournament totals for named opponents are persisted once per completed run.
 
 ---
 
@@ -73,7 +73,7 @@ Draws are visible but **do not** change win/loss counters.
 | Mode | App bar title | Behavior |
 |------|---------------|----------|
 | **Endless** | Endless | No match end |
-| **First to 5** | First to 5 | Score shows `Wins: N/5`; ends at 5 wins |
+| **First to 5** | First to 5 | Score shows `Wins: N/5`; ends at 5 wins or 5 losses |
 
 Mode is picked in a dialog during setup. Last choice restored via `RpsSettingsV2` ([development](../development.md#storage-keys-shared_preferences)).
 
@@ -85,7 +85,7 @@ Mode is picked in a dialog during setup. Last choice restored via `RpsSettingsV2
 
 ### `SetupFlowPage` — opponent-first
 
-- Lists **saved opponents** (recent names, up to 12) with `Record: W–L · Last read: Archetype` and delete.
+- Lists **saved opponents** (recent names, up to 12) with `Games: W–L–D · Matches: you–them · Last read: Archetype` and delete.
 - **New opponent** — name dialog; if name already exists, loads saved profile (locked gender, seeds).
 - **Anonymous** — gender + mode dialogs only; no named profile.
 
@@ -140,7 +140,7 @@ Future: optional Hint button, show top-2 archetypes ([ideas](ideas.md)).
 | Layer | File | Notes |
 |-------|------|--------|
 | Per-style stats | `local_stats.dart` | Key `wtc:rps:opponentStats:v1` |
-| Named opponents | `named_opponents.dart` | Stats v2 + recent list |
+| Named opponents | `named_opponents.dart` | Lifetime round W–L–D, tournament W–L (both sides), recent list |
 | Settings | `settings.dart` | v1 legacy + v2 flow state |
 
 Full key list: [development](../development.md#storage-keys-shared_preferences).
@@ -148,7 +148,7 @@ Full key list: [development](../development.md#storage-keys-shared_preferences).
 **API highlights:**
 
 - `RpsLocalStats.getOpponentStats(style)` / `recordRoundForOpponent(...)`
-- `RpsNamedOpponents.getNamedOpponent(name)` / `recordRoundForNamedOpponent(...)` / `deleteOpponent(name)`
+- `RpsNamedOpponents.getNamedOpponent(name)` / `recordRoundForNamedOpponent(...)` / `recordMatchResult(...)` / `deleteOpponent(name)`
 
 ---
 

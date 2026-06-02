@@ -46,7 +46,16 @@ Rebuild the app to see changes on device or emulator (use the launcher icon, not
 | Key | Module | Contents |
 |-----|--------|----------|
 | `wtc:rps:opponentStats:v1` | `local_stats.dart` | Per `gender:archetype` → wins, losses, rounds, bestWinStreak |
-| `wtc:rps:namedOpponentStats:v2` | `named_opponents.dart` | Per opponent name → stats, lastKnownStyle, recentRounds (≤20), styleBeliefs |
+| `wtc:rps:namedOpponentStats:v2` | `named_opponents.dart` | Per opponent name → `stats` (see below), lastKnownStyle, recentRounds (≤20), styleBeliefs |
+
+**Named opponent `stats` JSON** (`NamedOpponentLifetimeStats`):
+
+| Field | Meaning |
+|-------|---------|
+| `roundWins`, `roundLosses`, `roundDraws` | Lifetime round outcomes (legacy: `wins`, `losses`) |
+| `matchWins` | You finished First to 5 first vs this name |
+| `opponentMatchWins` | They finished First to 5 first (your 5 losses in that run) |
+| `bestWinStreak` | Best in-match win streak across sessions |
 | `wtc:rps:namedOpponents:recent:v1` | `named_opponents.dart` | Recent opponent names (≤12) |
 | `wtc:rps:settings:*:v1` | `settings.dart` | Legacy setup snapshot (gender, mode, archetype, name) |
 | `wtc:rps:settings:*:v2` | `settings.dart` | Selection type, saved name, gender/mode hints |
@@ -67,7 +76,7 @@ flutter test
 | `test/rps_logic_test.dart` | `getOutcome`, tactical branches, belief sum ≈ 1, likelihood floor |
 | `test/strategy_cr_test.dart` | CR shifts, mass ordering after win/lose, mixture normalization |
 | `test/strategy_adaptive_test.dart` | Confidence stays &lt; 0.97 after habit shift |
-| `test/named_opponents_test.dart` | Save/load named profiles and rounds |
+| `test/named_opponents_test.dart` | Named profiles, round W–L–D, `recordMatchResult`, legacy JSON |
 | `test/settings_test.dart` | Settings v2 round-trip |
 | `test/widget_test.dart` | App launches (splash shell) |
 
@@ -81,8 +90,8 @@ flutter test
 2. Each round: “Play this” updates; opponent buttons work; WIN/LOSE/DRAW shows during micropause; buttons stay disabled until next round.
 3. All nine matchups score correctly; draws do not change W/L.
 4. Reading updates; SnackBar on archetype change; hints after 2+ losses or zero streak.
-5. First to 5 ends at 5 wins; Play again resets match; Back to setup returns.
-6. Named opponent: re-open same name → gender locked, seeded beliefs/rounds; delete removes history.
+5. First to 5 ends at 5 wins or 5 losses; tournament dialog: New tournament (reset, no double-count) or Back to setup.
+6. Named opponent: list shows Games W–L–D and Matches you–them; tournament win/loss increments once per run; re-open → gender locked, seeded beliefs/rounds; delete removes history.
 7. Setup archetype cards (if using `SetupPage`) show `Record: W-L` for current gender.
 
 ---

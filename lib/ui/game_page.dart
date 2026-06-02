@@ -45,6 +45,7 @@ class _GamePageState extends State<GamePage> {
   Choice myChoice = Choice.rock;
   bool locked = false;
   Outcome? lastOutcome;
+  bool _tournamentResultRecorded = false;
 
   @override
   void initState() {
@@ -69,6 +70,7 @@ class _GamePageState extends State<GamePage> {
       winStreak = 0;
       locked = false;
       lastOutcome = null;
+      _tournamentResultRecorded = false;
       state = createStrategyState(gender: widget.gender, archetypeGuess: widget.archetypeGuess);
       if (widget.seedRounds != null) {
         for (final r in widget.seedRounds!) {
@@ -135,9 +137,15 @@ class _GamePageState extends State<GamePage> {
       opponentChoice: opp,
     );
 
-    if (widget.mode == RpsMode.firstTo5 && wins >= 5 && mounted) {
-      _showMatchEnd();
-      return;
+    if (widget.mode == RpsMode.firstTo5 && mounted) {
+      if (wins >= 5) {
+        await _endTournament(playerWon: true);
+        return;
+      }
+      if (losses >= 5) {
+        await _endTournament(playerWon: false);
+        return;
+      }
     }
 
     // Micropause before next round (keep outcome readable).
@@ -163,21 +171,37 @@ class _GamePageState extends State<GamePage> {
     );
   }
 
-  void _showMatchEnd() {
+  Future<void> _endTournament({required bool playerWon}) async {
+    if (!_tournamentResultRecorded) {
+      _tournamentResultRecorded = true;
+      if (_namedOpponentKey.isNotEmpty) {
+        await RpsNamedOpponents.recordMatchResult(
+          name: _namedOpponentKey,
+          playerWon: playerWon,
+        );
+      }
+    }
+    if (!mounted) return;
+    _showTournamentEnd(playerWon: playerWon);
+  }
+
+  void _showTournamentEnd({required bool playerWon}) {
+    final title = playerWon ? 'Tournament won!' : 'Tournament lost';
+    final score = playerWon ? 'Final: $wins-$losses' : 'Final: $wins-$losses';
     showRpsDialog<void>(
       context: context,
       barrierDismissible: false,
       child: Builder(
         builder: (context) => RpsDialog(
-          title: 'Match won!',
-          content: Text('Final: $wins-$losses'),
+          title: title,
+          content: Text(score),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
                 _resetMatch();
               },
-              child: const Text('Play again'),
+              child: const Text('New tournament'),
             ),
             TextButton(
               onPressed: () {
