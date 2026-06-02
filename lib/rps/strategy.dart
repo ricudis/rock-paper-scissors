@@ -17,13 +17,13 @@ class RoundRecord {
 
 class RpsStrategyState {
   final OpponentGender gender;
-  final OpponentArchetype archetype;
+  final OpponentArchetype? archetypeGuess;
   final List<RoundRecord> roundHistory;
   final Map<String, double> styleBeliefs;
 
   const RpsStrategyState({
     required this.gender,
-    required this.archetype,
+    required this.archetypeGuess,
     required this.roundHistory,
     required this.styleBeliefs,
   });
@@ -34,7 +34,7 @@ class RpsStrategyState {
   }) =>
       RpsStrategyState(
         gender: gender,
-        archetype: archetype,
+        archetypeGuess: archetypeGuess,
         roundHistory: roundHistory ?? this.roundHistory,
         styleBeliefs: styleBeliefs ?? this.styleBeliefs,
       );
@@ -114,21 +114,33 @@ OpponentStyle? _styleFromKey(String key) {
 
 RpsStrategyState createStrategyState({
   required OpponentGender gender,
-  required OpponentArchetype archetype,
+  OpponentArchetype? archetypeGuess,
 }) {
   final beliefs = <String, double>{};
   for (final s in allStyles()) {
     final sameGender = s.gender == gender ? 1.35 : 1.0;
-    final sameArch = s.archetype == archetype ? 1.75 : 1.0;
+    final sameArch = archetypeGuess != null && s.archetype == archetypeGuess ? 1.75 : 1.0;
     beliefs[s.key] = sameGender * sameArch;
   }
   return RpsStrategyState(
     gender: gender,
-    archetype: archetype,
+    archetypeGuess: archetypeGuess,
     roundHistory: const [],
     styleBeliefs: _normalizeBeliefs(beliefs),
   );
 }
+
+Map<String, double> _priorBeliefs(OpponentGender gender, OpponentArchetype? archetypeGuess) {
+  final beliefs = <String, double>{};
+  for (final s in allStyles()) {
+    final sameGender = s.gender == gender ? 1.35 : 1.0;
+    final sameArch = archetypeGuess != null && s.archetype == archetypeGuess ? 1.75 : 1.0;
+    beliefs[s.key] = sameGender * sameArch;
+  }
+  return _normalizeBeliefs(beliefs);
+}
+
+const double _adaptivePriorMix = 0.035;
 
 Map<Choice, double> _predictOpponentMoveForStyle(RpsStrategyState state, OpponentStyle style) {
   var weights = _baselineWeights(style);
@@ -247,9 +259,17 @@ RpsStrategyState recordRound(RpsStrategyState state, RoundRecord record) {
     final likelihood = max(0.03, pred[record.opponentChoice] ?? 0);
     updated[k] = updated[k]! * likelihood;
   }
+  // Adaptive: mix posterior slightly back toward prior so the model can recover
+  // if the opponent changes style mid-session.
+  var posterior = _normalizeBeliefs(updated);
+  final prior = _priorBeliefs(state.gender, state.archetypeGuess);
+  final mixed = <String, double>{};
+  for (final k in posterior.keys) {
+    mixed[k] = posterior[k]! * (1 - _adaptivePriorMix) + (prior[k] ?? 0) * _adaptivePriorMix;
+  }
   return state.copyWith(
     roundHistory: [...state.roundHistory, record],
-    styleBeliefs: _normalizeBeliefs(updated),
+    styleBeliefs: _normalizeBeliefs(mixed),
   );
 }
 

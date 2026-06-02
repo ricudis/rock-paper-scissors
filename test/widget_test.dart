@@ -10,10 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_rps/main.dart';
 
 void main() {
-  testWidgets('Launches setup screen', (WidgetTester tester) async {
+  testWidgets('Launches app shell', (WidgetTester tester) async {
     await tester.pumpWidget(const RpsApp());
 
-    expect(find.text('RPS Setup'), findsOneWidget);
-    expect(find.text('Choose archetype'), findsOneWidget);
+    expect(find.text('RPS'), findsOneWidget);
   });
 }

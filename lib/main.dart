@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ui/game_page.dart';
-import 'ui/setup_page.dart';
+import 'ui/setup_flow_page.dart';
 
 void main() {
   runApp(const RpsApp());
@@ -31,14 +31,20 @@ class _Root extends StatefulWidget {
 }
 
 class _RootState extends State<_Root> {
-  void _start(SetupResult result) {
+  void _start(SetupFlowResult result) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => GamePage(gender: result.gender, archetype: result.archetype, mode: result.mode),
+        builder: (_) => GamePage(
+          gender: result.gender,
+          mode: result.mode,
+          opponentName: result.opponentName,
+          archetypeGuess: result.archetypeGuess,
+          seedRounds: result.seedRounds,
+        ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => SetupPage(onStart: _start);
+  Widget build(BuildContext context) => SetupFlowPage(onStart: _start);
 }

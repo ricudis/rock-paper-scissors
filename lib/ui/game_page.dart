@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../rps/local_stats.dart';
+import '../rps/named_opponents.dart';
 import '../rps/profiles.dart';
 import '../rps/rps.dart';
 import '../rps/strategy.dart';
@@ -11,13 +12,17 @@ class GamePage extends StatefulWidget {
   const GamePage({
     super.key,
     required this.gender,
-    required this.archetype,
     required this.mode,
+    required this.opponentName,
+    this.archetypeGuess,
+    this.seedRounds,
   });
 
   final OpponentGender gender;
-  final OpponentArchetype archetype;
   final RpsMode mode;
+  final String opponentName;
+  final OpponentArchetype? archetypeGuess;
+  final List<RoundRecord>? seedRounds;
 
   @override
   State<GamePage> createState() => _GamePageState();
@@ -25,7 +30,6 @@ class GamePage extends StatefulWidget {
 
 class _GamePageState extends State<GamePage> {
   late RpsStrategyState state;
-  late OpponentStyle opponentStyle;
   final rng = Random();
 
   int wins = 0;
@@ -39,8 +43,12 @@ class _GamePageState extends State<GamePage> {
   @override
   void initState() {
     super.initState();
-    opponentStyle = OpponentStyle(gender: widget.gender, archetype: widget.archetype);
-    state = createStrategyState(gender: widget.gender, archetype: widget.archetype);
+    state = createStrategyState(gender: widget.gender, archetypeGuess: widget.archetypeGuess);
+    if (widget.seedRounds != null) {
+      for (final r in widget.seedRounds!) {
+        state = recordRound(state, r);
+      }
+    }
     _startRound();
   }
 
@@ -51,7 +59,12 @@ class _GamePageState extends State<GamePage> {
       winStreak = 0;
       locked = false;
       lastOutcome = null;
-      state = createStrategyState(gender: widget.gender, archetype: widget.archetype);
+      state = createStrategyState(gender: widget.gender, archetypeGuess: widget.archetypeGuess);
+      if (widget.seedRounds != null) {
+        for (final r in widget.seedRounds!) {
+          state = recordRound(state, r);
+        }
+      }
     });
     _startRound();
   }
@@ -78,16 +91,41 @@ class _GamePageState extends State<GamePage> {
       winStreak = 0;
     }
 
+    final before = topInferredStyle(state)?.style.archetype;
     state = recordRound(
       state,
       RoundRecord(ourChoice: myChoice, opponentChoice: opp, outcome: outcome),
     );
 
+    final inferred = topInferredStyle(state);
+    final styleForStats = inferred?.style ?? OpponentStyle(gender: widget.gender, archetype: OpponentArchetype.analyst);
+
+    final after = inferred?.style.archetype;
+    if (after != null && before != after && mounted) {
+      final label = archetypeLabel[after] ?? after.name;
+      final pct = inferred != null ? (inferred.confidence * 100).round() : null;
+      final msg = pct != null ? 'Updated read: $label ($pct%)' : 'Updated read: $label';
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(milliseconds: 1400)));
+    }
+
     await RpsLocalStats.recordRoundForOpponent(
-      style: opponentStyle,
+      style: styleForStats,
       outcome: outcome,
       currentWinStreak: winStreak,
     );
+
+    if (widget.opponentName.trim().isNotEmpty) {
+      await RpsNamedOpponents.recordRoundForNamedOpponent(
+        name: widget.opponentName,
+        style: styleForStats,
+        outcome: outcome,
+        currentWinStreak: winStreak,
+        ourChoice: myChoice,
+        opponentChoice: opp,
+      );
+    }
 
     if (widget.mode == RpsMode.firstTo5 && wins >= 5 && mounted) {
       _showMatchEnd();

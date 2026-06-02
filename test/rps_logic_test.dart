@@ -23,13 +23,13 @@ void main() {
 
   group('strategy', () {
     test('beliefs normalize to 1', () {
-      final s = createStrategyState(gender: OpponentGender.female, archetype: OpponentArchetype.analyst);
+      final s = createStrategyState(gender: OpponentGender.female, archetypeGuess: OpponentArchetype.analyst);
       final sum = s.styleBeliefs.values.fold<double>(0, (acc, v) => acc + v);
       expect(sum, closeTo(1.0, 1e-9));
     });
 
     test('recordRound keeps all styles alive (likelihood floor)', () {
-      var s = createStrategyState(gender: OpponentGender.female, archetype: OpponentArchetype.analyst);
+      var s = createStrategyState(gender: OpponentGender.female, archetypeGuess: OpponentArchetype.analyst);
       s = recordRound(
         s,
         const RoundRecord(ourChoice: Choice.rock, opponentChoice: Choice.paper, outcome: Outcome.lose),
@@ -41,7 +41,7 @@ void main() {
 
     test('chooseStrategicMove uses tactical branches (repeat-twice)', () {
       final rng = Random(1);
-      var s = createStrategyState(gender: OpponentGender.male, archetype: OpponentArchetype.aggressive);
+      var s = createStrategyState(gender: OpponentGender.male, archetypeGuess: OpponentArchetype.aggressive);
 
       // Add two rounds where opponent repeated the same move.
       s = recordRound(

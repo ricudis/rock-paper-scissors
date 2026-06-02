@@ -1,32 +1,91 @@
 import 'package:flutter/material.dart';
 
 import '../rps/local_stats.dart';
+import '../rps/named_opponents.dart';
 import '../rps/profiles.dart';
+import '../rps/settings.dart';
 
 class SetupResult {
   final OpponentGender gender;
   final OpponentArchetype archetype;
   final RpsMode mode;
+  final String opponentName;
 
   const SetupResult({
     required this.gender,
     required this.archetype,
     required this.mode,
+    required this.opponentName,
   });
 }
 
 class SetupPage extends StatefulWidget {
-  const SetupPage({super.key, required this.onStart});
+  const SetupPage({
+    super.key,
+    required this.onStart,
+    this.initialGender,
+    this.initialMode,
+    this.initialArchetype,
+    this.initialOpponentName,
+  });
 
   final void Function(SetupResult) onStart;
+  final OpponentGender? initialGender;
+  final RpsMode? initialMode;
+  final OpponentArchetype? initialArchetype;
+  final String? initialOpponentName;
 
   @override
   State<SetupPage> createState() => _SetupPageState();
 }
 
 class _SetupPageState extends State<SetupPage> {
-  OpponentGender gender = OpponentGender.female;
-  RpsMode mode = RpsMode.endless;
+  late OpponentGender gender;
+  late RpsMode mode;
+  late TextEditingController nameController;
+  final FocusNode nameFocus = FocusNode();
+  List<String> recentNames = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    gender = widget.initialGender ?? OpponentGender.female;
+    mode = widget.initialMode ?? RpsMode.endless;
+    nameController = TextEditingController(text: widget.initialOpponentName ?? '');
+    _loadRecent();
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    nameFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadRecent() async {
+    final names = await RpsNamedOpponents.getRecentNames();
+    if (!mounted) return;
+    setState(() => recentNames = names);
+  }
+
+  void _startWith(OpponentArchetype archetype) async {
+    final opponentName = normalizeOpponentName(nameController.text);
+    await RpsSettings.saveSetup(
+      gender: gender,
+      mode: mode,
+      archetype: archetype,
+      opponentName: opponentName,
+    );
+
+    widget.onStart(
+      SetupResult(
+        gender: gender,
+        archetype: archetype,
+        mode: mode,
+        opponentName: opponentName,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +113,65 @@ class _SetupPageState extends State<SetupPage> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
+            TextField(
+              controller: nameController,
+              focusNode: nameFocus,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(color: Color(0xFFF0F9FF)),
+              decoration: InputDecoration(
+                labelText: 'Opponent name (optional)',
+                labelStyle: const TextStyle(color: Color(0xFFBAE6FD)),
+                hintText: 'e.g. Alex',
+                hintStyle: const TextStyle(color: Color(0xFF93C5FD)),
+                filled: true,
+                fillColor: const Color(0xFF0B3B52),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 2),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF7DD3FC), width: 2),
+                ),
+              ),
+              onEditingComplete: () => nameFocus.unfocus(),
+            ),
+            if (recentNames.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final n in recentNames.take(8))
+                    ActionChip(
+                      label: Text(n),
+                      onPressed: () {
+                        setState(() => nameController.text = n);
+                        nameFocus.unfocus();
+                      },
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: _toggle('Male', gender == OpponentGender.male, () => setState(() => gender = OpponentGender.male))),
+                Expanded(
+                  child: _toggle(
+                    'Male',
+                    gender == OpponentGender.male,
+                    () => setState(() => gender = OpponentGender.male),
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _toggle('Female', gender == OpponentGender.female, () => setState(() => gender = OpponentGender.female))),
+                Expanded(
+                  child: _toggle(
+                    'Female',
+                    gender == OpponentGender.female,
+                    () => setState(() => gender = OpponentGender.female),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -86,7 +199,7 @@ class _SetupPageState extends State<SetupPage> {
                       return _card(
                         title: archetypeLabel[a]!,
                         subtitle: subtitle,
-                        onTap: () => widget.onStart(SetupResult(gender: gender, archetype: a, mode: mode)),
+                        onTap: () => _startWith(a),
                       );
                     },
                   );
