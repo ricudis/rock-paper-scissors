@@ -1,7 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+/// How long the full-screen splash stays visible after Flutter loads.
+const kSplashDisplayDuration = Duration(milliseconds: 2200);
+
+/// Full-screen splash shown after the native launch screen is removed.
+///
+/// Android 12+ only supports a small circular icon in the native splash API;
+/// this page keeps the full artwork visible for [kSplashDisplayDuration].
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key, required this.onDone});
 
@@ -18,43 +26,38 @@ class _SplashPageState extends State<SplashPage> {
   void _finish() {
     if (_done) return;
     _done = true;
+    _timer?.cancel();
     widget.onDone();
   }
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1200), _finish);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    precacheImage(const AssetImage('assets/splash/rps.png'), context);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _timer = Timer(kSplashDisplayDuration, _finish);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: GestureDetector(
+    return Material(
+      color: Colors.black,
+      child: GestureDetector(
         onTap: _finish,
-        child: SafeArea(
-          child: Center(
-            child: Image.asset(
-              'assets/splash/rps.png',
-              fit: BoxFit.contain,
-            ),
-          ),
+        behavior: HitTestBehavior.opaque,
+        child: Image.asset(
+          'assets/splash/rps.png',
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
         ),
       ),
     );
   }
 }
-

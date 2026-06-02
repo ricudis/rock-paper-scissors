@@ -81,7 +81,7 @@ Mode is picked in a dialog during setup. Last choice restored via `RpsSettingsV2
 
 ## Setup
 
-**Shipped flow:** splash (1.2s, tap to skip) → **`SetupFlowPage`** → **`GamePage`**.
+**Shipped flow:** native splash (brief) → full-screen splash (~2.2s) → **`SetupFlowPage`** → **`GamePage`**.
 
 ### `SetupFlowPage` — opponent-first
 
@@ -162,7 +162,7 @@ Full key list: [development](../development.md#storage-keys-shared_preferences).
 | Local stats | `lib/rps/local_stats.dart` | Per-style W/L |
 | Named opponents | `lib/rps/named_opponents.dart` | Profiles + continuity |
 | Settings | `lib/rps/settings.dart` | Restore setup preferences |
-| Splash | `lib/ui/splash_page.dart` | Branding |
+| Splash | `flutter_native_splash`, `lib/ui/splash_page.dart` | Branding |
 | Setup flow | `lib/ui/setup_flow_page.dart` | Primary setup |
 | Setup (alt) | `lib/ui/setup_page.dart` | Archetype cards + records |
 | Game | `lib/ui/game_page.dart` | Round loop, UI |
