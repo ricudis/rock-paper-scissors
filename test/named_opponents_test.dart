@@ -36,5 +36,30 @@ void main() {
     final recent = await RpsNamedOpponents.getRecentNames();
     expect(recent.first, 'Alex');
   });
+
+  test('each round persists and updates named opponent', () async {
+    SharedPreferences.setMockInitialValues({});
+
+    final style = OpponentStyle(gender: OpponentGender.male, archetype: OpponentArchetype.aggressive);
+    for (var i = 0; i < 5; i++) {
+      await RpsNamedOpponents.recordRoundForNamedOpponent(
+        name: 'Sam',
+        style: style,
+        outcome: Outcome.win,
+        currentWinStreak: i + 1,
+        ourChoice: Choice.paper,
+        opponentChoice: Choice.rock,
+        styleBeliefs: {style.key: 0.8},
+      );
+    }
+
+    final stats = await RpsNamedOpponents.getNamedOpponent('Sam');
+    expect(stats!.stats.wins, 5);
+    expect(stats.stats.rounds, 5);
+    expect(stats.recentRounds.length, 5);
+
+    final recent = await RpsNamedOpponents.getRecentNames();
+    expect(recent, contains('Sam'));
+  });
 }
 

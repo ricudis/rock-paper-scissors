@@ -33,9 +33,10 @@ class _Root extends StatefulWidget {
 
 class _RootState extends State<_Root> {
   bool _showSplash = true;
+  final _setupKey = GlobalKey<SetupFlowPageState>();
 
-  void _start(SetupFlowResult result) {
-    Navigator.of(context).push(
+  Future<void> _start(SetupFlowResult result) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => GamePage(
           gender: result.gender,
@@ -47,6 +48,7 @@ class _RootState extends State<_Root> {
         ),
       ),
     );
+    _setupKey.currentState?.reloadLists();
   }
 
   @override
@@ -56,6 +58,6 @@ class _RootState extends State<_Root> {
         onDone: () => setState(() => _showSplash = false),
       );
     }
-    return SetupFlowPage(onStart: _start);
+    return SetupFlowPage(key: _setupKey, onStart: _start);
   }
 }

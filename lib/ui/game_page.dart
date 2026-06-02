@@ -34,6 +34,8 @@ class _GamePageState extends State<GamePage> {
   late RpsStrategyState state;
   final rng = Random();
 
+  late final String _namedOpponentKey;
+
   int wins = 0;
   int losses = 0;
   int winStreak = 0;
@@ -45,6 +47,7 @@ class _GamePageState extends State<GamePage> {
   @override
   void initState() {
     super.initState();
+    _namedOpponentKey = normalizeOpponentName(widget.opponentName);
     state = createStrategyState(gender: widget.gender, archetypeGuess: widget.archetypeGuess);
     if (widget.seedRounds != null) {
       for (final r in widget.seedRounds!) {
@@ -124,17 +127,11 @@ class _GamePageState extends State<GamePage> {
       currentWinStreak: winStreak,
     );
 
-    if (widget.opponentName.trim().isNotEmpty) {
-      await RpsNamedOpponents.recordRoundForNamedOpponent(
-        name: widget.opponentName,
-        style: styleForStats,
-        outcome: outcome,
-        currentWinStreak: winStreak,
-        ourChoice: myChoice,
-        opponentChoice: opp,
-        styleBeliefs: state.styleBeliefs,
-      );
-    }
+    await _saveNamedOpponentAfterRound(
+      style: styleForStats,
+      outcome: outcome,
+      opponentChoice: opp,
+    );
 
     if (widget.mode == RpsMode.firstTo5 && wins >= 5 && mounted) {
       _showMatchEnd();
@@ -145,6 +142,23 @@ class _GamePageState extends State<GamePage> {
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
     _startRound();
+  }
+
+  Future<void> _saveNamedOpponentAfterRound({
+    required OpponentStyle style,
+    required Outcome outcome,
+    required Choice opponentChoice,
+  }) async {
+    if (_namedOpponentKey.isEmpty) return;
+    await RpsNamedOpponents.recordRoundForNamedOpponent(
+      name: _namedOpponentKey,
+      style: style,
+      outcome: outcome,
+      currentWinStreak: winStreak,
+      ourChoice: myChoice,
+      opponentChoice: opponentChoice,
+      styleBeliefs: state.styleBeliefs,
+    );
   }
 
   void _showMatchEnd() {

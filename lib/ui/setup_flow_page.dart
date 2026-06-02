@@ -35,16 +35,26 @@ class SetupFlowPage extends StatefulWidget {
   final void Function(SetupFlowResult) onStart;
 
   @override
-  State<SetupFlowPage> createState() => _SetupFlowPageState();
+  State<SetupFlowPage> createState() => SetupFlowPageState();
 }
 
-class _SetupFlowPageState extends State<SetupFlowPage> {
+class SetupFlowPageState extends State<SetupFlowPage> {
   late Future<RpsSettingsV2Snapshot?> _settings;
   late Future<List<String>> _recentNames;
 
   @override
   void initState() {
     super.initState();
+    _reloadLists();
+  }
+
+  void reloadLists() {
+    if (!mounted) return;
+    _reloadLists();
+    setState(() {});
+  }
+
+  void _reloadLists() {
     _settings = RpsSettingsV2.load();
     _recentNames = RpsNamedOpponents.getRecentNames();
   }

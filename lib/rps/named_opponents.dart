@@ -171,6 +171,20 @@ class RpsNamedOpponents {
     return all[key];
   }
 
+  /// Writes full opponent profile to storage (stats, rounds, beliefs, recent list).
+  static Future<void> persistOpponentState({
+    required String name,
+    required NamedOpponentStats snapshot,
+  }) async {
+    final key = normalizeOpponentName(name);
+    if (key.isEmpty) return;
+    final all = await _loadAll();
+    all[key] = snapshot;
+    await _saveAll(all);
+    await _touchRecentName(key);
+  }
+
+  /// Call after every completed round for a named opponent.
   static Future<void> recordRoundForNamedOpponent({
     required String name,
     required OpponentStyle style,
@@ -204,14 +218,15 @@ class RpsNamedOpponents {
     ];
     final trimmed = nextRounds.length <= 20 ? nextRounds : nextRounds.sublist(nextRounds.length - 20);
 
-    all[key] = NamedOpponentStats(
-      stats: nextStats,
-      lastKnownStyle: style,
-      recentRounds: trimmed,
-      styleBeliefs: styleBeliefs,
+    await persistOpponentState(
+      name: key,
+      snapshot: NamedOpponentStats(
+        stats: nextStats,
+        lastKnownStyle: style,
+        recentRounds: trimmed,
+        styleBeliefs: styleBeliefs,
+      ),
     );
-    await _saveAll(all);
-    await _touchRecentName(key);
   }
 
   static Future<void> deleteOpponent(String name) async {
