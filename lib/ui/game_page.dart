@@ -46,6 +46,7 @@ class _GamePageState extends State<GamePage> {
   bool locked = false;
   Outcome? lastOutcome;
   bool _tournamentResultRecorded = false;
+  bool _moveEmojiVisible = true;
 
   @override
   void initState() {
@@ -231,6 +232,11 @@ class _GamePageState extends State<GamePage> {
         title: Text(widget.mode == RpsMode.firstTo5 ? 'First to 5' : 'Endless'),
         actions: [
           IconButton(
+            tooltip: _moveEmojiVisible ? 'Hide move from opponent' : 'Show move',
+            onPressed: () => setState(() => _moveEmojiVisible = !_moveEmojiVisible),
+            icon: Icon(_moveEmojiVisible ? Icons.visibility : Icons.visibility_off),
+          ),
+          IconButton(
             tooltip: 'Reset match',
             onPressed: locked ? null : _resetMatch,
             icon: const Icon(Icons.refresh),
@@ -265,12 +271,17 @@ class _GamePageState extends State<GamePage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(choiceEmoji(myChoice), style: const TextStyle(fontSize: 120)),
-                      const SizedBox(height: 10),
                       Text(
-                        'Play this: ${choiceLabel(myChoice)}',
-                        style: const TextStyle(color: Color(0xFFF0F9FF), fontSize: 22, fontWeight: FontWeight.bold),
+                        _moveEmojiVisible ? choiceEmoji(myChoice) : '❓',
+                        style: const TextStyle(fontSize: 120),
                       ),
+                      if (_moveEmojiVisible) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          'Play this: ${choiceLabel(myChoice)}',
+                          style: const TextStyle(color: Color(0xFFF0F9FF), fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                      ],
                       if (outcomeText != null) ...[
                         const SizedBox(height: 8),
                         Text(

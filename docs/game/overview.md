@@ -44,13 +44,17 @@ flowchart LR
 ### Round sequence
 
 1. **Setup** — See [Setup](#setup) below.
-2. **Round start** — `chooseStrategicMove(state, rng)` picks **your move**; UI shows emoji + “Play this: …”.
+2. **Round start** — `chooseStrategicMove(state, rng)` picks **your move**; UI shows the large hand emoji + “Play this: …” (hidden together when privacy toggle is off).
 3. **Player input** — Tap opponent move; buttons **lock** immediately (no double-tap).
 4. **Outcome** — Score, streak, `recordRound`, stats, optional named-opponent save.
 5. **Micropause** — **650ms** with colored WIN / LOSE / DRAW text, then next round.
 6. **Tournament end** — **First to 5** only: ends at **5 wins or 5 losses**; dialog offers **New tournament** (reset in-match score, stay on game) or **Back to setup**.
 
 **Match reset** (app bar): clears score and rebuilds strategy state; re-applies seed rounds/beliefs for saved opponents.
+
+### Privacy (shoulder-surfing)
+
+App bar **visibility** icon hides the recommended move from shoulder-surfers: the center shows **❓** instead of ✊/✋/✌️ and the **“Play this: …”** label is omitted so rock/paper/scissors cannot be read at a glance. Reading and hints stay visible for you. Toggle works during the micropause; state is per match (not persisted).
 
 ---
 

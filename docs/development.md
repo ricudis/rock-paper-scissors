@@ -87,7 +87,7 @@ flutter test
 ## Manual smoke checklist
 
 1. Splash → setup → start a match (saved, new named, and anonymous paths).
-2. Each round: “Play this” updates; opponent buttons work; WIN/LOSE/DRAW shows during micropause; buttons stay disabled until next round.
+2. Each round: “Play this” updates; opponent buttons work; WIN/LOSE/DRAW shows during micropause; buttons stay disabled until next round. App bar visibility: center emoji becomes ❓ and “Play this” label hides; toggle restores both; scoring unchanged.
 3. All nine matchups score correctly; draws do not change W/L.
 4. Reading updates; SnackBar on archetype change; hints after 2+ losses or zero streak.
 5. First to 5 ends at 5 wins or 5 losses; tournament dialog: New tournament (reset, no double-count) or Back to setup.

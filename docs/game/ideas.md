@@ -13,6 +13,7 @@ The core hook is **reading people / patterns**: the app is your strategist; you 
 - **Endless** and **First to 5**; tournament ends at 5 wins or 5 losses; **New tournament** / **Back to setup** dialog
 - Reading line + SnackBar on read change; **conditional hints** (`losses ≥ 2` or `winStreak == 0`)
 - Micropause with WIN/LOSE/DRAW feedback (~650ms); locked buttons during pause
+- **Hide move (❓)** for shoulder-surfing — app bar visibility hides hand emoji and “Play this” label
 - Per-style stats (`Record: W–L` on archetype setup cards)
 - **Named opponents** with lifetime **Games W–L–D**, **Matches you–them**, last read, seeded rounds (≤20) and beliefs
 - Bayesian beliefs + adaptive prior mix + **CR blend** in predictions
