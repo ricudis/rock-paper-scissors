@@ -94,7 +94,7 @@ class _SetupPageState extends State<SetupPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1A3A5C),
         foregroundColor: const Color(0xFFF0F9FF),
-        title: const Text('RPS Setup'),
+        title: const Text('Rock Paper Scissors Setup'),
       ),
       body: SafeArea(
         child: Padding(

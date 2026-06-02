@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../rps/named_opponents.dart';
+import 'rps_dialog.dart';
+import 'rps_theme.dart';
 import '../rps/profiles.dart';
 import '../rps/settings.dart';
 import '../rps/strategy.dart';
@@ -183,11 +185,9 @@ class SetupFlowPageState extends State<SetupFlowPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1A3A5C),
+      backgroundColor: RpsColors.scaffold,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A3A5C),
-        foregroundColor: const Color(0xFFF0F9FF),
-        title: const Text('RPS'),
+        title: const Text(kAppName),
       ),
       body: SafeArea(
         child: FutureBuilder(
@@ -204,13 +204,13 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                 const Text(
                   'Choose opponent',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFFF0F9FF)),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: RpsColors.primaryText),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Pick someone you’ve played before, or start fresh.',
+                  'Pick an opponent or start fresh',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFBAE6FD)),
+                  style: TextStyle(color: RpsColors.secondaryText),
                 ),
                 const SizedBox(height: 16),
                 Expanded(
@@ -218,7 +218,7 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                       ? const Center(
                           child: Text(
                             'No saved opponents yet.',
-                            style: TextStyle(color: Color(0xFF93C5FD)),
+                            style: TextStyle(color: RpsColors.mutedText),
                           ),
                         )
                       : ListView.separated(
@@ -236,9 +236,9 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                                 return Container(
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF0369A1),
+                                    color: RpsColors.card,
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: const Color(0xFF38BDF8), width: 2),
+                                    border: Border.all(color: RpsColors.accentBorder, width: 2),
                                   ),
                                   child: Row(
                                     children: [
@@ -251,7 +251,7 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                                               Text(
                                                 n,
                                                 style: const TextStyle(
-                                                  color: Color(0xFF6EE7B7),
+                                                  color: RpsColors.nameHighlight,
                                                   fontSize: 18,
                                                   fontWeight: FontWeight.bold,
                                                 ),
@@ -260,7 +260,7 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                                                 const SizedBox(height: 6),
                                                 Text(
                                                   subtitle,
-                                                  style: const TextStyle(color: Color(0xFFE0F2FE), fontSize: 13),
+                                                  style: const TextStyle(color: RpsColors.bodyText, fontSize: 13),
                                                 ),
                                               ],
                                             ],
@@ -270,10 +270,10 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                                       IconButton(
                                         tooltip: 'Delete',
                                         onPressed: () async {
-                                          final confirm = await showDialog<bool>(
+                                          final confirm = await showRpsDialog<bool>(
                                             context: context,
-                                            builder: (context) => AlertDialog(
-                                              title: const Text('Delete opponent?'),
+                                            child: RpsDialog(
+                                              title: 'Delete opponent?',
                                               content: Text('This will remove "$n" and its local history.'),
                                               actions: [
                                                 TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
@@ -288,7 +288,7 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                                             _recentNames = RpsNamedOpponents.getRecentNames();
                                           });
                                         },
-                                        icon: const Icon(Icons.delete_outline, color: Color(0xFFE0F2FE)),
+                                        icon: const Icon(Icons.delete_outline, color: RpsColors.bodyText),
                                       ),
                                     ],
                                   ),
@@ -304,11 +304,6 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => _startNew(settings),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0EA5E9),
-                          foregroundColor: const Color(0xFFF0F9FF),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
                         child: const Text('New opponent', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
@@ -316,16 +311,12 @@ class SetupFlowPageState extends State<SetupFlowPage> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => _startAnonymous(settings),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFF0F9FF),
-                          side: const BorderSide(color: Color(0xFF38BDF8), width: 2),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
                         child: const Text('Anonymous', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 28),
                 ],
               ),
             );
@@ -337,80 +328,56 @@ class SetupFlowPageState extends State<SetupFlowPage> {
 }
 
 Future<OpponentGender?> _dialogPickGender({required BuildContext context, required OpponentGender initial}) {
-  return showDialog<OpponentGender>(
+  return showRpsDialog<OpponentGender>(
     context: context,
-    barrierDismissible: true,
-    builder: (context) => AlertDialog(
-      title: const Text('Opponent gender'),
-      content: Row(
-        children: [
-          Expanded(
-            child: _choiceButton(
-              label: 'Male',
-              selected: initial == OpponentGender.male,
-              onTap: () => Navigator.of(context).pop(OpponentGender.male),
+    child: Builder(
+      builder: (context) => RpsDialog(
+        title: 'Select opponent gender',
+        content: Row(
+          children: [
+            Expanded(
+              child: RpsChoiceButton(
+                label: 'Male',
+                selected: initial == OpponentGender.male,
+                onTap: () => Navigator.of(context).pop(OpponentGender.male),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _choiceButton(
-              label: 'Female',
-              selected: initial == OpponentGender.female,
-              onTap: () => Navigator.of(context).pop(OpponentGender.female),
+            const SizedBox(width: 12),
+            Expanded(
+              child: RpsChoiceButton(
+                label: 'Female',
+                selected: initial == OpponentGender.female,
+                onTap: () => Navigator.of(context).pop(OpponentGender.female),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
 }
 
 Future<RpsMode?> _dialogPickMode({required BuildContext context, required RpsMode initial}) {
-  return showDialog<RpsMode>(
+  return showRpsDialog<RpsMode>(
     context: context,
-    barrierDismissible: true,
-    builder: (context) => AlertDialog(
-      title: const Text('Mode'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _choiceButton(
-            label: 'Endless',
-            selected: initial == RpsMode.endless,
-            onTap: () => Navigator.of(context).pop(RpsMode.endless),
-          ),
-          const SizedBox(height: 12),
-          _choiceButton(
-            label: 'First to 5',
-            selected: initial == RpsMode.firstTo5,
-            onTap: () => Navigator.of(context).pop(RpsMode.firstTo5),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-Widget _choiceButton({
-  required String label,
-  required bool selected,
-  required VoidCallback onTap,
-}) {
-  return InkWell(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-      decoration: BoxDecoration(
-        color: selected ? const Color(0xFF0F4A66) : const Color(0xFF0B3B52),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF38BDF8), width: 2),
-      ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: Color(0xFFE0F2FE),
-          fontWeight: FontWeight.bold,
+    child: Builder(
+      builder: (context) => RpsDialog(
+        title: 'Select game mode',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RpsChoiceButton(
+              label: 'Endless',
+              selected: initial == RpsMode.endless,
+              onTap: () => Navigator.of(context).pop(RpsMode.endless),
+            ),
+            const SizedBox(height: 12),
+            RpsChoiceButton(
+              label: 'First to 5',
+              selected: initial == RpsMode.firstTo5,
+              onTap: () => Navigator.of(context).pop(RpsMode.firstTo5),
+            ),
+          ],
         ),
       ),
     ),
@@ -418,40 +385,42 @@ Widget _choiceButton({
 }
 
 Future<String?> _dialogPickOpponentName({required BuildContext context, required String initialName}) {
-  return showDialog<String>(
+  return showRpsDialog<String>(
     context: context,
-    barrierDismissible: true,
-    builder: (context) {
-      final controller = TextEditingController(text: initialName);
+    child: Builder(
+      builder: (context) {
+        final controller = TextEditingController(text: initialName);
 
-      void submit() {
-        final name = normalizeOpponentName(controller.text);
-        if (name.isEmpty) return;
-        Navigator.of(context).pop(name);
-      }
+        void submit() {
+          final name = normalizeOpponentName(controller.text);
+          if (name.isEmpty) return;
+          Navigator.of(context).pop(name);
+        }
 
-      return AlertDialog(
-        title: const Text('Opponent name'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(labelText: 'Name'),
-              textCapitalization: TextCapitalization.words,
-              autofocus: true,
-              onSubmitted: (_) => submit(),
-            ),
-            const SizedBox(height: 16),
-            _choiceButton(
-              label: 'Start',
-              selected: initialName.trim().isNotEmpty,
-              onTap: submit,
-            ),
-          ],
-        ),
-      );
-    },
+        return RpsDialog(
+          title: 'Enter opponent name',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                style: const TextStyle(color: RpsColors.primaryText),
+                decoration: const InputDecoration(labelText: 'Name'),
+                textCapitalization: TextCapitalization.words,
+                autofocus: true,
+                onSubmitted: (_) => submit(),
+              ),
+              const SizedBox(height: 16),
+              RpsChoiceButton(
+                label: 'Start',
+                selected: initialName.trim().isNotEmpty,
+                onTap: submit,
+              ),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 

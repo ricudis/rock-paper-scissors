@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../rps/local_stats.dart';
+import 'rps_dialog.dart';
+import 'rps_theme.dart';
 import '../rps/named_opponents.dart';
 import '../rps/profiles.dart';
 import '../rps/rps.dart';
@@ -162,28 +164,30 @@ class _GamePageState extends State<GamePage> {
   }
 
   void _showMatchEnd() {
-    showDialog<void>(
+    showRpsDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Match won!'),
-        content: Text('Final: $wins-$losses'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _resetMatch();
-            },
-            child: const Text('Play again'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('Back to setup'),
-          ),
-        ],
+      child: Builder(
+        builder: (context) => RpsDialog(
+          title: 'Match won!',
+          content: Text('Final: $wins-$losses'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _resetMatch();
+              },
+              child: const Text('Play again'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: const Text('Back to setup'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -200,19 +204,17 @@ class _GamePageState extends State<GamePage> {
       null => null,
     };
     final outcomeColor = switch (lastOutcome) {
-      Outcome.win => const Color(0xFF6EE7B7),
-      Outcome.lose => const Color(0xFFFDA4AF),
-      Outcome.draw => const Color(0xFFBAE6FD),
+      Outcome.win => RpsColors.win,
+      Outcome.lose => RpsColors.lose,
+      Outcome.draw => RpsColors.draw,
       null => null,
     };
 
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF1A3A5C),
+      backgroundColor: RpsColors.scaffold,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A3A5C),
-        foregroundColor: const Color(0xFFF0F9FF),
         title: Text(widget.mode == RpsMode.firstTo5 ? 'First to 5' : 'Endless'),
         actions: [
           IconButton(

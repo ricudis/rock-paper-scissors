@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ui/game_page.dart';
+import 'ui/rps_theme.dart';
 import 'ui/splash_page.dart';
 import 'ui/setup_flow_page.dart';
 
@@ -14,11 +15,8 @@ class RpsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'RPS',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0EA5E9)),
-        useMaterial3: true,
-      ),
+      title: kAppName,
+      theme: buildRpsTheme(),
       home: const _Root(),
     );
   }
