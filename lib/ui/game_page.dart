@@ -132,8 +132,8 @@ class _GamePageState extends State<GamePage> {
       return;
     }
 
-    // Micropause before next round.
-    await Future<void>.delayed(const Duration(milliseconds: 320));
+    // Micropause before next round (keep outcome readable).
+    await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
     _startRound();
   }
