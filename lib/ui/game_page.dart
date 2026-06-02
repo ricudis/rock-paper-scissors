@@ -16,6 +16,7 @@ class GamePage extends StatefulWidget {
     required this.opponentName,
     this.archetypeGuess,
     this.seedRounds,
+    this.seedBeliefs,
   });
 
   final OpponentGender gender;
@@ -23,6 +24,7 @@ class GamePage extends StatefulWidget {
   final String opponentName;
   final OpponentArchetype? archetypeGuess;
   final List<RoundRecord>? seedRounds;
+  final Map<String, double>? seedBeliefs;
 
   @override
   State<GamePage> createState() => _GamePageState();
@@ -49,6 +51,9 @@ class _GamePageState extends State<GamePage> {
         state = recordRound(state, r);
       }
     }
+    if (widget.seedBeliefs != null) {
+      state = state.copyWith(styleBeliefs: normalizeSeedBeliefsForGender(widget.gender, widget.seedBeliefs!));
+    }
     _startRound();
   }
 
@@ -64,6 +69,9 @@ class _GamePageState extends State<GamePage> {
         for (final r in widget.seedRounds!) {
           state = recordRound(state, r);
         }
+      }
+      if (widget.seedBeliefs != null) {
+        state = state.copyWith(styleBeliefs: normalizeSeedBeliefsForGender(widget.gender, widget.seedBeliefs!));
       }
     });
     _startRound();
@@ -124,6 +132,7 @@ class _GamePageState extends State<GamePage> {
         currentWinStreak: winStreak,
         ourChoice: myChoice,
         opponentChoice: opp,
+        styleBeliefs: state.styleBeliefs,
       );
     }
 

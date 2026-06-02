@@ -156,15 +156,39 @@ OpponentStyle? _styleFromKey(String key) {
   return OpponentStyle(gender: g, archetype: a);
 }
 
+/// Styles considered during play — locked to setup gender so readings never flip.
+List<OpponentStyle> _candidateStyles(OpponentGender gender) =>
+    allStyles().where((s) => s.gender == gender).toList();
+
+/// Normalize a saved belief snapshot for the current session gender.
+///
+/// This lets us persist the current probability distribution for a named opponent
+/// and resume it later, without letting beliefs drift across genders.
+Map<String, double> normalizeSeedBeliefsForGender(
+  OpponentGender gender,
+  Map<String, double> raw,
+) {
+  // Start with a tiny epsilon so all archetypes remain representable.
+  final out = <String, double>{for (final s in _candidateStyles(gender)) s.key: 1e-6};
+
+  for (final e in raw.entries) {
+    if (!out.containsKey(e.key)) continue;
+    final v = e.value;
+    if (v.isNaN || !v.isFinite) continue;
+    out[e.key] = v < 0 ? 0 : v;
+  }
+
+  return _normalizeBeliefs(out);
+}
+
 RpsStrategyState createStrategyState({
   required OpponentGender gender,
   OpponentArchetype? archetypeGuess,
 }) {
   final beliefs = <String, double>{};
-  for (final s in allStyles()) {
-    final sameGender = s.gender == gender ? 1.35 : 1.0;
+  for (final s in _candidateStyles(gender)) {
     final sameArch = archetypeGuess != null && s.archetype == archetypeGuess ? 1.75 : 1.0;
-    beliefs[s.key] = sameGender * sameArch;
+    beliefs[s.key] = sameArch;
   }
   return RpsStrategyState(
     gender: gender,
@@ -176,10 +200,9 @@ RpsStrategyState createStrategyState({
 
 Map<String, double> _priorBeliefs(OpponentGender gender, OpponentArchetype? archetypeGuess) {
   final beliefs = <String, double>{};
-  for (final s in allStyles()) {
-    final sameGender = s.gender == gender ? 1.35 : 1.0;
+  for (final s in _candidateStyles(gender)) {
     final sameArch = archetypeGuess != null && s.archetype == archetypeGuess ? 1.75 : 1.0;
-    beliefs[s.key] = sameGender * sameArch;
+    beliefs[s.key] = sameArch;
   }
   return _normalizeBeliefs(beliefs);
 }
@@ -327,6 +350,8 @@ RpsStrategyState recordRound(RpsStrategyState state, RoundRecord record) {
   String? bestKey;
   double best = -1;
   for (final e in state.styleBeliefs.entries) {
+    final style = _styleFromKey(e.key);
+    if (style == null || style.gender != state.gender) continue;
     if (e.value > best) {
       best = e.value;
       bestKey = e.key;

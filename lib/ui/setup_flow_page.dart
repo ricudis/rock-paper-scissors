@@ -15,6 +15,7 @@ class SetupFlowResult {
   final RpsMode mode;
   final OpponentArchetype? archetypeGuess;
   final List<RoundRecord>? seedRounds;
+  final Map<String, double>? seedBeliefs;
 
   const SetupFlowResult({
     required this.selectionType,
@@ -24,6 +25,7 @@ class SetupFlowResult {
     required this.mode,
     required this.archetypeGuess,
     required this.seedRounds,
+    required this.seedBeliefs,
   });
 }
 
@@ -55,6 +57,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
     final gender = savedOpponent?.lastKnownStyle.gender ?? OpponentGender.female;
     final archetypeGuess = savedOpponent?.lastKnownStyle.archetype;
     final seedRounds = savedOpponent?.recentRounds.map(roundRecordFromJson).whereType<RoundRecord>().toList(growable: false);
+    final seedBeliefs = savedOpponent?.styleBeliefs;
 
     final mode = await _dialogPickMode(context: context, initial: settings?.mode ?? RpsMode.endless);
     if (!mounted || mode == null) return;
@@ -76,6 +79,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
         mode: mode,
         archetypeGuess: archetypeGuess,
         seedRounds: seedRounds,
+        seedBeliefs: seedBeliefs,
       ),
     );
   }
@@ -104,6 +108,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
         mode: mode,
         archetypeGuess: null,
         seedRounds: null,
+        seedBeliefs: null,
       ),
     );
   }
@@ -122,6 +127,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
     OpponentGender effectiveGender = gender;
     OpponentArchetype? archetypeGuess;
     List<RoundRecord>? seedRounds;
+    Map<String, double>? seedBeliefs;
     var selectionType = OpponentSelectionType.newOpponent;
 
     final existing = await RpsNamedOpponents.getNamedOpponent(opponentName);
@@ -131,6 +137,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
       effectiveGender = existing.lastKnownStyle.gender;
       archetypeGuess = existing.lastKnownStyle.archetype;
       seedRounds = existing.recentRounds.map(roundRecordFromJson).whereType<RoundRecord>().toList(growable: false);
+      seedBeliefs = existing.styleBeliefs;
       selectionType = OpponentSelectionType.saved;
     }
 
@@ -158,6 +165,7 @@ class _SetupFlowPageState extends State<SetupFlowPage> {
         mode: mode,
         archetypeGuess: archetypeGuess,
         seedRounds: seedRounds,
+        seedBeliefs: seedBeliefs,
       ),
     );
   }

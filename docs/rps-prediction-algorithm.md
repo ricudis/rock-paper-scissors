@@ -2,14 +2,14 @@
 
 ## Summary
 
-The game is **reverse rock–paper–scissors**: the app chooses **your** move; you tap what the **opponent** played. The engine does not assume a fixed opponent type. It maintains a **probability distribution over eight hidden styles** (male/female × four archetypes), predicts the opponent’s next move **separately for each style**, then **mixes** those predictions by current beliefs. A second **conditional-response (CR)** predictor (inspired by Wang–Xu–Zhou 2014) models stay vs. clockwise/counter-clockwise shifts from the opponent’s last move, and is **blended into** the style mixture when choosing your move.
+The game is **reverse rock–paper–scissors**: the app chooses **your** move; you tap what the **opponent** played. The engine maintains a **probability distribution over hidden archetypes** (Aggressive/Copycat/Chaotic/Analyst) **within the opponent gender chosen at setup** (or locked by a saved named opponent). It predicts the opponent’s next move **separately for each archetype**, then **mixes** those predictions by current beliefs. A second **conditional-response (CR)** predictor (inspired by Wang–Xu–Zhou 2014) models stay vs. clockwise/counter-clockwise shifts from the opponent’s last move, and is **blended into** the archetype mixture when choosing your move.
 
 Each round after you report the opponent’s move:
 
-1. **Beliefs update** — multiply each style’s weight by how likely that style would have produced the observed move (Bayesian-style likelihood), with a floor so no style dies out, then blend slightly back toward the setup prior so the model can recover if behavior shifts. Learning uses **style-only** predictions (CR is not in the likelihood).
+1. **Beliefs update** — multiply each style’s weight (the four archetypes at the fixed session gender) by how likely that style would have produced the observed move (Bayesian-style likelihood), with a floor so no style dies out, then blend slightly back toward the setup prior so the model can recover if behavior shifts. Learning uses **style-only** predictions (CR is not in the likelihood).
 2. **Your next move** — mostly **rule-based counters** on recent history (repeat-twice, last win/lose), with round one using a **blended probabilistic** opening from the **CR-augmented** mixture prediction.
 
-Archetype is **inferred during play**, not chosen at setup (except as a weak prior from saved opponent data). Implementation lives in `flutter_rps/lib/rps/strategy.dart` (ported from `src/game/rpsStrategy.ts`; Flutter adds **adaptive prior mixing** and the **CR blend**).
+Archetype is **inferred during play**, not chosen at setup (except as a weak prior from saved opponent data). **Gender is fixed for the session** (setup/saved opponent) so the in-game “Reading” never flips gender mid-match. Implementation lives in `flutter_rps/lib/rps/strategy.dart` (ported from `src/game/rpsStrategy.ts`; Flutter adds **adaptive prior mixing** and the **CR blend**).
 
 ---
 
@@ -23,16 +23,16 @@ The algorithm estimates **P(opponent’s next move | history, hidden style)** an
 
 | Field | Role |
 |--------|------|
-| `gender` | Setup gender (used for priors; saved opponents may lock gender) |
+| `gender` | Setup gender (authoritative for the whole session; saved opponents may lock gender) |
 | `archetypeGuess` | Optional prior tilt from last saved read (`null` = uniform over archetypes within gender bias) |
 | `roundHistory` | List of `RoundRecord`: your move, opponent move, outcome |
 | `styleBeliefs` | Map `"{gender}:{archetype}"` → probability, **sums to 1** |
 
 ### Hidden styles (`profiles.dart`)
 
-- **Genders:** `male`, `female`
+- **Gender** is fixed per session: `male` or `female` (chosen at setup / locked by saved opponent).
 - **Archetypes:** `aggressive`, `copycat`, `chaotic`, `analyst`
-- **8 styles** total: every gender × archetype pair (`allStyles()`).
+- The strategy tracks **4 candidate styles** per session: the four archetypes at the chosen gender (keys are still `"{gender}:{archetype}"`).
 
 Each archetype encodes different **conditional habits** (rock bias, mirroring, randomness, post-win/loss adjustment). The learner decides which combination best explains observed opponent moves.
 
@@ -40,11 +40,10 @@ Each archetype encodes different **conditional habits** (rock bias, mirroring, r
 
 ## 2. Prior beliefs (`createStrategyState`)
 
-On session start (and match reset), beliefs initialize with a **soft preference** for setup hints, then normalize:
+On session start (and match reset), beliefs initialize over the **four archetypes for the session gender**, with a **soft preference** for setup hints, then normalize:
 
-- Same **gender** as setup: weight × **1.35**
 - Same **archetype** as `archetypeGuess` (if provided): weight × **1.75**
-- All eight styles get positive mass; nothing starts at 0.
+- All four candidate styles get positive mass; nothing starts at 0.
 
 Saved opponents can pass `archetypeGuess` and **seed** `roundHistory` from `recentRounds` so inference continues across sessions.
 
@@ -154,7 +153,7 @@ Unit tests: `flutter_rps/test/strategy_cr_test.dart` (shift mappings, CR mass or
 
 ### 5.1 Style mixture
 
-First, build the **archetype mixture** (same as before CR):
+First, build the **archetype mixture** (within the fixed session gender; same as before CR):
 
 \[
 P_{\text{style}}(\text{move}) = \sum_{\text{style } S} P(\text{move} \mid S, \text{history}) \cdot P(S)
@@ -251,7 +250,6 @@ Short human-readable hint from top archetype + last outcome (e.g. copycat mirror
 | Constant | Value | Meaning |
 |----------|-------|---------|
 | Baseline rock/paper/scissors | 0.37 / 0.33 / 0.30 | Default opponent mix |
-| Prior gender boost | 1.35 | Same gender in setup |
 | Prior archetype boost | 1.75 | Matches saved guess |
 | Likelihood floor | 0.03 | Minimum per-style likelihood |
 | Adaptive prior mix \(\varepsilon\) | 0.035 | Belief recovery toward prior |

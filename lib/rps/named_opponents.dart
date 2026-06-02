@@ -44,17 +44,20 @@ class NamedOpponentStats {
   final RpsOpponentStats stats;
   final OpponentStyle lastKnownStyle;
   final List<Map<String, Object?>> recentRounds;
+  final Map<String, double>? styleBeliefs;
 
   const NamedOpponentStats({
     required this.stats,
     required this.lastKnownStyle,
     required this.recentRounds,
+    required this.styleBeliefs,
   });
 
   Map<String, Object?> toJson() => {
         'stats': stats.toJson(),
         'styleKey': lastKnownStyle.key,
         'recentRounds': recentRounds,
+        if (styleBeliefs != null) 'styleBeliefs': styleBeliefs,
       };
 
   static NamedOpponentStats? fromJson(Map<String, Object?> json) {
@@ -62,6 +65,7 @@ class NamedOpponentStats {
     final styleKey = json['styleKey'] as String?;
     if (statsJson is! Map || styleKey == null) return null;
     final recentRaw = json['recentRounds'];
+    final beliefsRaw = json['styleBeliefs'];
 
     final parts = styleKey.split(':');
     if (parts.length != 2) return null;
@@ -82,10 +86,23 @@ class NamedOpponentStats {
       }
     }
 
+    Map<String, double>? styleBeliefs;
+    if (beliefsRaw is Map) {
+      final parsed = <String, double>{};
+      for (final e in beliefsRaw.entries) {
+        final k = e.key;
+        final v = e.value;
+        if (k is! String) continue;
+        if (v is num) parsed[k] = v.toDouble();
+      }
+      if (parsed.isNotEmpty) styleBeliefs = parsed;
+    }
+
     return NamedOpponentStats(
       stats: RpsOpponentStats.fromJson(statsJson.cast<String, Object?>()),
       lastKnownStyle: OpponentStyle(gender: gender, archetype: archetype),
       recentRounds: recentRounds,
+      styleBeliefs: styleBeliefs,
     );
   }
 }
@@ -161,6 +178,7 @@ class RpsNamedOpponents {
     required int currentWinStreak,
     required Choice ourChoice,
     required Choice opponentChoice,
+    required Map<String, double> styleBeliefs,
   }) async {
     final key = normalizeOpponentName(name);
     if (key.isEmpty) return;
@@ -186,7 +204,12 @@ class RpsNamedOpponents {
     ];
     final trimmed = nextRounds.length <= 20 ? nextRounds : nextRounds.sublist(nextRounds.length - 20);
 
-    all[key] = NamedOpponentStats(stats: nextStats, lastKnownStyle: style, recentRounds: trimmed);
+    all[key] = NamedOpponentStats(
+      stats: nextStats,
+      lastKnownStyle: style,
+      recentRounds: trimmed,
+      styleBeliefs: styleBeliefs,
+    );
     await _saveAll(all);
     await _touchRecentName(key);
   }

@@ -39,6 +39,22 @@ void main() {
       }
     });
 
+    test('topInferredStyle never flips setup gender', () {
+      var s = createStrategyState(gender: OpponentGender.female);
+      final patterns = [
+        const RoundRecord(ourChoice: Choice.rock, opponentChoice: Choice.rock, outcome: Outcome.draw),
+        const RoundRecord(ourChoice: Choice.paper, opponentChoice: Choice.rock, outcome: Outcome.win),
+        const RoundRecord(ourChoice: Choice.scissors, opponentChoice: Choice.paper, outcome: Outcome.win),
+        const RoundRecord(ourChoice: Choice.rock, opponentChoice: Choice.scissors, outcome: Outcome.win),
+      ];
+      for (var i = 0; i < 40; i++) {
+        s = recordRound(s, patterns[i % patterns.length]);
+        final top = topInferredStyle(s);
+        expect(top, isNotNull);
+        expect(top!.style.gender, OpponentGender.female);
+      }
+    });
+
     test('chooseStrategicMove uses tactical branches (repeat-twice)', () {
       final rng = Random(1);
       var s = createStrategyState(gender: OpponentGender.male, archetypeGuess: OpponentArchetype.aggressive);

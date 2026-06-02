@@ -10,6 +10,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
 
     final style = OpponentStyle(gender: OpponentGender.female, archetype: OpponentArchetype.analyst);
+    final beliefs = <String, double>{
+      style.key: 0.62,
+      '${OpponentGender.female.name}:${OpponentArchetype.copycat.name}': 0.38,
+    };
 
     await RpsNamedOpponents.recordRoundForNamedOpponent(
       name: 'Alex',
@@ -18,6 +22,7 @@ void main() {
       currentWinStreak: 1,
       ourChoice: Choice.paper,
       opponentChoice: Choice.rock,
+      styleBeliefs: beliefs,
     );
 
     final stats = await RpsNamedOpponents.getNamedOpponent('Alex');
@@ -25,6 +30,8 @@ void main() {
     expect(stats!.stats.wins, 1);
     expect(stats.stats.losses, 0);
     expect(stats.lastKnownStyle.key, style.key);
+    expect(stats.styleBeliefs, isNotNull);
+    expect(stats.styleBeliefs![style.key], closeTo(0.62, 1e-9));
 
     final recent = await RpsNamedOpponents.getRecentNames();
     expect(recent.first, 'Alex');

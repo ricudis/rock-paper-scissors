@@ -53,7 +53,7 @@ This document describes the web/Phaser implementation (source of truth) and how 
 ### Strategy engine (the “AI”)
 - **File**: `src/game/rpsStrategy.ts`
 - **Core idea**:
-  - Maintain a probability distribution (“beliefs”) over all possible opponent styles
+  - Maintain a probability distribution (“beliefs”) over opponent styles (archetypes), within the session’s chosen gender
   - Predict opponent move distribution per style
   - Mix predictions across styles using current beliefs
   - Choose the counter-move that maximizes expected win
@@ -77,7 +77,7 @@ Key exported pieces:
 
 **State**
 - `roundHistory`: list of `{ ourChoice, opponentChoice, outcome }`
-- `styleBeliefs`: map `styleKey -> probability` (sums to 1)
+- `styleBeliefs`: map `styleKey -> probability` (sums to 1). In Flutter, this is **restricted to the chosen gender** so the in-game “Reading” never flips gender mid-match.
 
 **Baseline weights**
 - Start from base distribution approximately:

@@ -55,7 +55,10 @@ Notes:
 
 ## Opponent archetypes
 
-Keep **gender** as a first-class dimension and add **archetypes**. The player should be able to:\n+\n+- Provide an initial guess (gender + archetype), **and/or**\n+- Let the system infer “who this opponent is” from play and adapt.
+Keep **gender** as a first-class dimension and add **archetypes**. The player should be able to:
+
+- Provide an initial guess (gender + archetype), **and/or**
+- Let the system infer “who this opponent is” from play and adapt.
 
 Example archetypes (first pass):
 
@@ -71,7 +74,36 @@ Each entry has:
 
 ### Style inference (make predictions adaptive)
 
-Instead of locking the strategy to a single opponent profile, maintain a **belief distribution** over opponent styles and update it each round.\n+\n+Conceptually:\n+\n+- Styles \(S\) = (gender × archetype)\n+- Keep posterior \(P(S)\)\n+- For each style, compute predicted opponent move distribution \(P(o\\_t \\mid S, history)\)\n+- After the user selects the opponent’s move \(o\\_t\), update:\n+\n+\n+\\[\n+P(S \\mid o\\_t) \\propto P(o\\_t \\mid S, history) \\cdot P(S)\n+\\]\n+\n+Then choose your next move by maximizing **expected win probability** under the mixture prediction:\n+\n+\\[\n+P(o\\_t) = \\sum_S P(o\\_t \\mid S, history) \\cdot P(S)\n+\\]\n+\n+This keeps “predictions” explicit and makes the algorithm adapt as it learns which archetype best matches the opponent.\n+\n+UI hooks:\n+- Show the top-1 (or top-2) inferred styles with confidence (“Likely: Copycat (62%)”).\n+- Let the player override/lock style if they know their opponent.\n+\n+Implementation outline (later):\n+- Extend `RpsStrategyState` to store `styleBeliefs` and per-style sub-states.\n+- Factor prediction into `predictOpponentMoveForStyle(style, state)`.\n+- Add `updateStyleBeliefs(observedOpponentChoice)`.\n+
+Instead of locking the strategy to a single opponent profile, maintain a **belief distribution** over opponent archetypes and update it each round.
+
+Conceptually:
+
+- Opponent gender is chosen/locked at setup.
+- Styles \(S\) = (fixed gender × archetype) — i.e. **only the four archetypes** are inferred.
+- Keep posterior \(P(S)\).
+- For each style, compute predicted opponent move distribution \(P(o_t \mid S, history)\).
+- After the user selects the opponent’s move \(o_t\), update:
+
+\[
+P(S \mid o_t) \propto P(o_t \mid S, history) \cdot P(S)
+\]
+
+Then choose your next move by maximizing **expected win probability** under the mixture prediction:
+
+\[
+P(o_t) = \sum_S P(o_t \mid S, history) \cdot P(S)
+\]
+
+This keeps “predictions” explicit and makes the algorithm adapt as it learns which archetype best matches the opponent.
+
+UI hooks:
+- Show the top-1 (or top-2) inferred archetypes with confidence (“Likely: Copycat (62%)”).
+- Let the player override/lock archetype if they know their opponent.
+
+Implementation outline (later):
+- Extend `RpsStrategyState` to store `styleBeliefs` and per-style sub-states.
+- Factor prediction into `predictOpponentMoveForStyle(style, state)`.
+- Add `updateStyleBeliefs(observedOpponentChoice)`.
 ---
 
 ## Hints (teachable moments)
@@ -97,7 +129,11 @@ Track record per archetype in `localStorage`:
 - Rounds played
 - (Optional) Accuracy over last N rounds
 
-Expose it in setup as a small sublabel like: “Record: 12–8”.\n+\n+Also consider tracking:\n+- “Last inferred style” and confidence (so re-matches start smarter)\n+- Per-style calibration: how often the model’s top prediction matched the observed move
+Expose it in setup as a small sublabel like: “Record: 12–8”.
+
+Also consider tracking:
+- “Last inferred style” and confidence (so re-matches start smarter)
+- Per-style calibration: how often the model’s top prediction matched the observed move
 
 ---
 

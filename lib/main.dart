@@ -43,6 +43,7 @@ class _RootState extends State<_Root> {
           opponentName: result.opponentName,
           archetypeGuess: result.archetypeGuess,
           seedRounds: result.seedRounds,
+          seedBeliefs: result.seedBeliefs,
         ),
       ),
     );
