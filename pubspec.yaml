@@ -17,6 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 version: 1.0.0+1
+license: MIT
 
 environment:
   sdk: ^3.11.0
@@ -62,6 +63,7 @@ flutter:
 
   assets:
     - assets/splash/rps.png
+    - assets/splash/rps-postapocalyptic.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

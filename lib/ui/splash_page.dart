@@ -1,7 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+/// Splash artwork path for the current platform.
+String get kSplashAssetPath =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+        ? 'assets/splash/rps-postapocalyptic.png'
+        : 'assets/splash/rps.png';
 
 /// How long the full-screen splash stays visible after Flutter loads.
 const kSplashDisplayDuration = Duration(milliseconds: 2200);
@@ -52,7 +59,7 @@ class _SplashPageState extends State<SplashPage> {
         onTap: _finish,
         behavior: HitTestBehavior.opaque,
         child: Image.asset(
-          'assets/splash/rps.png',
+          kSplashAssetPath,
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
